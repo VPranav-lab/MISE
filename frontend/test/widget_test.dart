@@ -2,9 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mise/main.dart';
 
 void main() {
-  testWidgets('MiseApp starts and shows the placeholder', (tester) async {
+  testWidgets('MiseApp starts on the design-token gallery', (tester) async {
     await tester.pumpWidget(const MiseApp());
 
-    expect(find.text('MISE'), findsOneWidget);
+    expect(find.text('Design tokens'), findsOneWidget);
   });
 }

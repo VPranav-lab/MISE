@@ -1,13 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'core/theme/mise_theme.dart';
+import 'dev/theme_gallery_page.dart';
+
 void main() {
   runApp(const MiseApp());
 }
 
 /// Root widget of the MISE app.
 ///
-/// For now it only shows a placeholder screen. The MISE theme (increment 2)
-/// and the router with session redirects (increment 5) will be plugged in here.
+/// For now it opens the design-token gallery. The router with session
+/// redirects (increment 5) will replace `home`.
 class MiseApp extends StatelessWidget {
   const MiseApp({super.key});
 
@@ -16,10 +19,8 @@ class MiseApp extends StatelessWidget {
     return MaterialApp(
       title: 'MISE',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(fontFamily: 'Inter'),
-      home: const Scaffold(
-        body: Center(child: Text('MISE')),
-      ),
+      theme: MiseTheme.light(),
+      home: const ThemeGalleryPage(),
     );
   }
 }
