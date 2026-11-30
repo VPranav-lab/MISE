@@ -8,6 +8,7 @@ import 'core/router/app_router.dart';
 import 'core/session/session_controller.dart';
 import 'core/session/token_storage.dart';
 import 'features/auth/data/auth_repository.dart';
+import 'features/pantry/data/product_lookup.dart';
 
 /// Creates the app-wide services once and exposes them to every screen.
 ///
@@ -41,6 +42,8 @@ class AppDependencies {
   List<SingleChildWidget> get providers => [
     Provider<ApiClient>.value(value: api),
     Provider<AuthRepository>.value(value: auth),
+    // Local catalogue until the backend barcode lookup exists.
+    Provider<ProductLookup>.value(value: const LocalProductLookup()),
     ChangeNotifierProvider<SessionController>.value(value: session),
   ];
 }

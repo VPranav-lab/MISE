@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/theme/mise_colors.dart';
 import '../../../core/theme/mise_icons.dart';
 import '../../../core/theme/mise_spacing.dart';
 import '../../../core/theme/mise_text.dart';
@@ -11,7 +12,11 @@ import '../../../widgets/atoms/mise_text_field.dart';
 import '../../../widgets/molecules/back_link.dart';
 import '../../../widgets/molecules/error_banner.dart';
 import '../../../widgets/molecules/section_header.dart';
+import '../../../widgets/molecules/mise_card.dart';
+import '../data/product_lookup.dart';
 import '../models/pantry_item.dart';
+import '../widgets/barcode_result_dialog.dart';
+import 'barcode_scanner_page.dart';
 import '../pantry_controller.dart';
 import '../pantry_validators.dart';
 
@@ -36,6 +41,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
   PantryUnit _unit = PantryUnit.pieces;
   StorageLocation _storage = StorageLocation.fridge;
   DateTime? _expiry;
+  String? _barcode;
   bool _saving = false;
   String? _error;
 
@@ -46,6 +52,50 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
     _minStock.dispose();
     _expiryText.dispose();
     super.dispose();
+  }
+
+  /// Scan → look up → "Product found!" → prefill, until the user uses a
+  /// product, chooses manual entry, or closes the scanner.
+  Future<void> _scan() async {
+    final lookup = context.read<ProductLookup>();
+    final navigator = Navigator.of(context);
+    while (mounted) {
+      final code = await navigator.push<String>(
+        MaterialPageRoute(builder: (_) => const BarcodeScannerPage()),
+      );
+      if (code == null || !mounted) return;
+
+      final product = await lookup.find(code);
+      if (!mounted) return;
+      final action = product == null
+          ? await showProductNotFoundDialog(context)
+          : await showProductFoundDialog(context, product);
+
+      switch (action) {
+        case BarcodeResultAction.scanAgain:
+          continue;
+        case BarcodeResultAction.useProduct:
+          _applyProduct(product!);
+          return;
+        case BarcodeResultAction.enterManually:
+          setState(() => _barcode = code);
+          return;
+        case null:
+          return;
+      }
+    }
+  }
+
+  /// Prefills the editable fields. Quantity starts at one package and the
+  /// expiry stays empty: it must be read on this package.
+  void _applyProduct(ProductInfo product) {
+    setState(() {
+      _barcode = product.barcode;
+      _name.text = product.name;
+      _quantity.text = '1';
+      _unit = product.unit;
+      _storage = product.storage;
+    });
   }
 
   Future<void> _pickExpiry() async {
@@ -83,6 +133,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
         storage: _storage,
         expiryDate: _expiry,
         minStock: parseAmount(_minStock.text),
+        barcode: _barcode,
       );
       final result = await context.read<PantryController>().add(draft);
       if (!mounted) return;
@@ -119,6 +170,8 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                 header: true,
                 child: const Text('Add Food', style: MiseText.h1),
               ),
+              const SizedBox(height: MiseSpacing.lg),
+              _ScanCard(onTap: _scan),
               const SizedBox(height: MiseSpacing.sm),
               const SectionHeader('Item details'),
               if (_error != null) ...[ErrorBanner(message: _error!), gap],
@@ -238,6 +291,46 @@ class _OptionRow<T> extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// "Scan product barcode – Product lookup shortcut" card (UI-02).
+class _ScanCard extends StatelessWidget {
+  const _ScanCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      child: MiseCard(
+        onTap: onTap,
+        child: Row(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: const BoxDecoration(
+                color: MiseColors.secondary,
+                borderRadius: MiseRadius.mdAll,
+              ),
+              child: const Icon(MiseIcons.barcode, color: MiseColors.primary),
+            ),
+            const SizedBox(width: MiseSpacing.md),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Scan product barcode', style: MiseText.h3),
+                  Text('Product lookup shortcut', style: MiseText.caption),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -85,4 +85,32 @@ void main() {
     // Demo tomatoes have an expiry date, this one does not: separate lot.
     expect(find.text('tomatoes added to Pantry!'), findsOneWidget);
   });
+
+  testWidgets('a typed barcode prefills the form but never the expiry', (
+    tester,
+  ) async {
+    await _openAddFood(tester);
+    await tester.tap(find.text('Scan product barcode'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Type the code instead'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '3428270003131',
+    );
+    await tester.tap(find.text('Look up'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Product found!'), findsOneWidget);
+    await tester.tap(find.text('Use this product'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Whole milk'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('DD/MM/YYYY'), findsOneWidget);
+  });
 }
