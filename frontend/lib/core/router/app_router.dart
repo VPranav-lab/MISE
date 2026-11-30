@@ -11,6 +11,7 @@ import '../../features/auth/screens/unreachable_screen.dart';
 import '../../features/auth/screens/verify_email_screen.dart';
 import '../../features/auth/screens/welcome_screen.dart';
 import '../../features/pantry/pantry_scope.dart';
+import '../../features/pantry/screens/add_food_screen.dart';
 import '../../features/pantry/screens/pantry_screen.dart';
 import '../session/session_controller.dart';
 import 'app_routes.dart';
@@ -80,6 +81,10 @@ GoRouter createAppRouter(SessionController session) {
           GoRoute(
             path: AppRoutes.pantry,
             builder: (_, _) => const PantryScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.addFood,
+            builder: (_, _) => const AddFoodScreen(),
           ),
         ],
       ),
