@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mise/app_dependencies.dart';
 import 'package:mise/core/api/api_client.dart';
 import 'package:mise/core/session/token_storage.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import 'fake_backend.dart';
 
@@ -14,6 +16,9 @@ typedef TestDeps = ({
 
 /// App services wired to a [FakeBackend], for whole-app widget tests.
 TestDeps createTestDependencies() {
+  // Local pantry storage starts empty in every test.
+  SharedPreferencesAsyncPlatform.instance =
+      InMemorySharedPreferencesAsync.empty();
   final tokens = InMemoryTokenStorage();
   final backend = FakeBackend(
     (_) => (401, FakeBackend.fail('AUTHENTICATION_REQUIRED')),

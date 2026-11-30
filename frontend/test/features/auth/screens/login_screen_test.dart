@@ -45,7 +45,7 @@ void main() {
     await tester.tap(_loginButton);
     await settleNetwork(tester);
 
-    expect(find.text('Hello Alex'), findsOneWidget);
+    expect(find.text('My Pantry'), findsOneWidget);
     expect((await t.tokens.read())?.accessToken, 'jwt-1');
   });
 
@@ -59,6 +59,6 @@ void main() {
     await settleNetwork(tester);
 
     expect(find.text('Incorrect username, email or password.'), findsOneWidget);
-    expect(find.text('Hello Alex'), findsNothing);
+    expect(find.text('My Pantry'), findsNothing);
   });
 }

@@ -18,6 +18,10 @@ abstract final class AppRoutes {
   // Entered after authentication (onboarding and shell belong to Frontend B)
   static const onboarding = '/onboarding';
   static const pantry = '/pantry';
+  static const addFood = '/pantry/add';
+
+  /// Debug-only developer menu.
+  static const devMenu = '/dev';
 
   /// Reachable without a session.
   static const public = {

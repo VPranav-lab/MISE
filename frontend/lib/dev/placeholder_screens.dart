@@ -27,9 +27,10 @@ class OnboardingPlaceholder extends StatelessWidget {
   }
 }
 
-/// Temporary stand-in for the app shell (Frontend B) until Pantry exists.
-class HomePlaceholder extends StatelessWidget {
-  const HomePlaceholder({super.key});
+/// Debug-only menu (log out, design gallery) until Frontend B's Account
+/// Settings exist. Reachable from an icon shown only in debug builds.
+class DevMenuPage extends StatelessWidget {
+  const DevMenuPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +40,7 @@ class HomePlaceholder extends StatelessWidget {
       title: 'Hello ${user?.firstName ?? ''}',
       text:
           'Signed in as @${user?.username ?? '?'}. '
-          'The Pantry screen comes in increment 7.',
+          'Developer menu (debug builds only).',
       actions: [
         MiseButton(
           label: 'Open design gallery',

@@ -38,7 +38,7 @@ void main() {
     await tester.runAsync(t.deps.session.restore);
     await tester.pumpAndSettle();
 
-    expect(find.text('Hello Alex'), findsOneWidget);
+    expect(find.text('My Pantry'), findsOneWidget);
   });
 
   testWidgets('offline at launch shows Try again, not Welcome', (tester) async {
@@ -72,6 +72,8 @@ void main() {
     await tester.runAsync(t.deps.session.restore);
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byTooltip('Developer menu'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Log out'));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
