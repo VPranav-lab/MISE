@@ -5,6 +5,7 @@ import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/sign_up_screen.dart';
 import '../../features/auth/screens/splash_screen.dart';
 import '../../features/auth/screens/unreachable_screen.dart';
+import '../../features/auth/screens/verify_email_screen.dart';
 import '../../features/auth/screens/welcome_screen.dart';
 import '../session/session_controller.dart';
 import 'app_routes.dart';
@@ -34,6 +35,13 @@ GoRouter createAppRouter(SessionController session) {
         builder: (_, _) => const WelcomeScreen(),
       ),
       GoRoute(path: AppRoutes.signUp, builder: (_, _) => const SignUpScreen()),
+      GoRoute(
+        path: AppRoutes.verifyEmail,
+        builder: (_, state) => VerifyEmailScreen(
+          email: state.uri.queryParameters['email'] ?? '',
+          resendOnOpen: state.uri.queryParameters['resend'] == '1',
+        ),
+      ),
       GoRoute(path: AppRoutes.login, builder: (_, _) => const LoginScreen()),
       GoRoute(
         path: AppRoutes.onboarding,
