@@ -6,7 +6,10 @@ plugins {
 
 android {
     namespace = "com.mise.mise"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler 13 requires compiling against Android API 37+
+    // (Flutter's default is still 36). This does not change the minimum
+    // Android version the app runs on (minSdk).
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
