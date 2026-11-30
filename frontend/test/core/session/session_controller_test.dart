@@ -49,10 +49,11 @@ void main() {
     expect(notifications, 1);
   });
 
-  test('restore without tokens signs out', () async {
-    backend.handler = (_) => (401, FakeBackend.fail('AUTHENTICATION_REQUIRED'));
+  test('restore without tokens signs out without calling the server', () async {
+    backend.offline = true;
     await session.restore();
     expect(session.status, SessionStatus.signedOut);
+    expect(backend.requests, isEmpty);
   });
 
   test('restore while offline keeps the tokens', () async {

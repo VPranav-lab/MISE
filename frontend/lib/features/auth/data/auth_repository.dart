@@ -146,6 +146,9 @@ class AuthRepository {
     await _tokens.clear();
   }
 
+  /// True when tokens from a previous launch are stored on the device.
+  Future<bool> hasStoredSession() async => await _tokens.read() != null;
+
   /// Current account and workspace, without issuing new tokens.
   Future<AccountState> me() async =>
       AccountState.fromJson(await _api.get('$_base/me'));

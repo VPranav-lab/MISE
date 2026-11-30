@@ -42,6 +42,13 @@ class SessionController extends ChangeNotifier {
 
   /// Called once at launch: restores the stored session if it is valid.
   Future<void> restore() async {
+    // Never signed in on this device: no need to ask the server.
+    if (!await _auth.hasStoredSession()) {
+      _account = null;
+      _status = SessionStatus.signedOut;
+      notifyListeners();
+      return;
+    }
     try {
       _account = await _auth.me();
       _status = SessionStatus.signedIn;
