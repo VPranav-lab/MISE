@@ -13,6 +13,8 @@ import '../../features/auth/screens/welcome_screen.dart';
 import '../workspace/workspace_scope.dart';
 import '../../features/pantry/screens/add_food_screen.dart';
 import '../../features/pantry/screens/pantry_screen.dart';
+import '../../features/recipes/screens/recipe_details_screen.dart';
+import '../../features/recipes/screens/recipes_screen.dart';
 import '../session/session_controller.dart';
 import 'app_routes.dart';
 
@@ -85,6 +87,17 @@ GoRouter createAppRouter(SessionController session) {
           GoRoute(
             path: AppRoutes.addFood,
             builder: (_, _) => const AddFoodScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.recipes,
+            builder: (_, _) => const RecipesScreen(),
+            routes: [
+              GoRoute(
+                path: ':id',
+                builder: (_, state) =>
+                    RecipeDetailsScreen(recipeId: state.pathParameters['id']!),
+              ),
+            ],
           ),
         ],
       ),

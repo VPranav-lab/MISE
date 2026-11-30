@@ -1,6 +1,8 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../core/router/app_routes.dart';
 import '../core/session/session_controller.dart';
 import '../core/theme/mise_spacing.dart';
 import '../core/theme/mise_text.dart';
@@ -42,6 +44,13 @@ class DevMenuPage extends StatelessWidget {
           'Signed in as @${user?.username ?? '?'}. '
           'Developer menu (debug builds only).',
       actions: [
+        // Until Frontend B's bottom bar exists.
+        MiseButton(
+          label: 'Open Recipes',
+          variant: MiseButtonVariant.secondary,
+          onPressed: () => context.go(AppRoutes.recipes),
+        ),
+        const SizedBox(height: MiseSpacing.md),
         MiseButton(
           label: 'Open design gallery',
           variant: MiseButtonVariant.secondary,

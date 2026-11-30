@@ -20,6 +20,10 @@ abstract final class AppRoutes {
   static const pantry = '/pantry';
   static const addFood = '/pantry/add';
 
+  static const recipes = '/recipes';
+  static String recipeDetails(String id) => '/recipes/$id';
+  static String cooking(String id) => '/recipes/$id/cook';
+
   /// Debug-only developer menu.
   static const devMenu = '/dev';
 
