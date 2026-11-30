@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme/mise_colors.dart';
 import '../core/theme/mise_spacing.dart';
 import '../core/theme/mise_text.dart';
+import 'atoms_gallery_section.dart';
 
 /// Development-only page that shows every design token, to compare the
 /// Flutter rendering with the D2 asset sheets. Atoms and molecules will be
@@ -37,7 +38,11 @@ class ThemeGalleryPage extends StatelessWidget {
     ('h3 · 16/600', MiseText.h3, 'Spinach & Egg Omelette'),
     ('body · 16/400', MiseText.body, 'You have 12 items in your pantry.'),
     ('bodySmall · 14/400', MiseText.bodySmall, 'Uses 2 pantry items'),
-    ('caption · 12/400', MiseText.caption, 'Fridge · Min 3 · Expires in 5 days'),
+    (
+      'caption · 12/400',
+      MiseText.caption,
+      'Fridge · Min 3 · Expires in 5 days',
+    ),
     ('section · 16/500', MiseText.section, 'PANTRY ITEMS'),
     ('button · 16/500', MiseText.button, 'Add To Pantry'),
   ];
@@ -54,6 +59,7 @@ class ThemeGalleryPage extends StatelessWidget {
           children: [
             const Text('Design tokens', style: MiseText.h1),
             const SizedBox(height: MiseSpacing.xl),
+            const AtomsGallerySection(),
             const Text('COLOURS', style: MiseText.section),
             const SizedBox(height: MiseSpacing.md),
             Wrap(
