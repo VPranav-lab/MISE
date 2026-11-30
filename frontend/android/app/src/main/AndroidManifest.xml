@@ -1,6 +1,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Backend API (auth, pantry, recipes...) -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- FR5: barcode scanning with the camera -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <!-- FR6: voice commands in Cooking mode -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- FR7: haptic feedback when a barcode is recognised -->
+    <uses-permission android:name="android.permission.VIBRATE"/>
+
     <application
-        android:label="mise"
+        android:label="MISE"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -40,6 +50,13 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- Needed on Android 11+ so speech_to_text and flutter_tts can find the system services -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
         </intent>
     </queries>
 </manifest>
