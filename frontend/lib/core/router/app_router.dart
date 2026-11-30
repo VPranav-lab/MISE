@@ -10,7 +10,7 @@ import '../../features/auth/screens/splash_screen.dart';
 import '../../features/auth/screens/unreachable_screen.dart';
 import '../../features/auth/screens/verify_email_screen.dart';
 import '../../features/auth/screens/welcome_screen.dart';
-import '../../features/pantry/pantry_scope.dart';
+import '../workspace/workspace_scope.dart';
 import '../../features/pantry/screens/add_food_screen.dart';
 import '../../features/pantry/screens/pantry_screen.dart';
 import '../session/session_controller.dart';
@@ -73,10 +73,10 @@ GoRouter createAppRouter(SessionController session) {
         builder: (_, _) => const OnboardingPlaceholder(),
       ),
       GoRoute(path: AppRoutes.devMenu, builder: (_, _) => const DevMenuPage()),
-      // Pantry pages share one PantryController (list + Add Food).
+      // Pantry and Recipes pages share the workspace controllers.
       // Frontend B's tab shell will wrap this branch.
       ShellRoute(
-        builder: (_, _, child) => PantryScope(child: child),
+        builder: (_, _, child) => WorkspaceScope(child: child),
         routes: [
           GoRoute(
             path: AppRoutes.pantry,
