@@ -1,7 +1,10 @@
 import 'package:go_router/go_router.dart';
 
 import '../../dev/placeholder_screens.dart';
+import '../../features/auth/screens/forgot_password_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
+import '../../features/auth/screens/reset_code_screen.dart';
+import '../../features/auth/screens/reset_password_screen.dart';
 import '../../features/auth/screens/sign_up_screen.dart';
 import '../../features/auth/screens/splash_screen.dart';
 import '../../features/auth/screens/unreachable_screen.dart';
@@ -42,7 +45,26 @@ GoRouter createAppRouter(SessionController session) {
           resendOnOpen: state.uri.queryParameters['resend'] == '1',
         ),
       ),
-      GoRoute(path: AppRoutes.login, builder: (_, _) => const LoginScreen()),
+      GoRoute(
+        path: AppRoutes.login,
+        builder: (_, state) => LoginScreen(
+          passwordWasReset: state.uri.queryParameters['passwordReset'] == '1',
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.forgotPassword,
+        builder: (_, _) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.resetCode,
+        builder: (_, state) =>
+            ResetCodeScreen(email: state.uri.queryParameters['email'] ?? ''),
+      ),
+      GoRoute(
+        path: AppRoutes.resetPassword,
+        builder: (_, state) =>
+            ResetPasswordScreen(args: state.extra as ResetPasswordArgs?),
+      ),
       GoRoute(
         path: AppRoutes.onboarding,
         builder: (_, _) => const OnboardingPlaceholder(),

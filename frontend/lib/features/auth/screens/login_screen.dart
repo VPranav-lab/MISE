@@ -11,6 +11,7 @@ import '../../../widgets/atoms/mise_button.dart';
 import '../../../widgets/atoms/mise_text_field.dart';
 import '../../../widgets/atoms/mise_text_link.dart';
 import '../../../widgets/molecules/error_banner.dart';
+import '../../../widgets/molecules/success_banner.dart';
 import '../auth_error_messages.dart';
 import '../auth_validators.dart';
 import '../data/auth_repository.dart';
@@ -22,7 +23,10 @@ import '../widgets/auth_scaffold.dart';
 /// the screen does not reveal which accounts exist. An unverified account
 /// is sent to email verification.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.passwordWasReset = false});
+
+  /// Coming back from AUTH-07: confirm the change above the form.
+  final bool passwordWasReset;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -94,6 +98,12 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (widget.passwordWasReset && _error == null) ...[
+                  const SuccessBanner(
+                    message: 'Password changed. Log in with your new password.',
+                  ),
+                  const SizedBox(height: MiseSpacing.md),
+                ],
                 if (_error != null) ...[
                   ErrorBanner(message: _error!),
                   const SizedBox(height: MiseSpacing.lg),
