@@ -9,7 +9,8 @@ abstract final class MiseColors {
   // Brand
   static const primary = Color(0xFF24583A); // main CTAs, selected nav, progress
   static const primaryPressed = Color(0xFF194329);
-  static const secondary = Color(0xFFDCE8D9); // sage: secondary actions, chips, icon surfaces
+  // Sage: secondary actions, chips, icon surfaces.
+  static const secondary = Color(0xFFDCE8D9);
   static const secondaryPressed = Color(0xFFC3D5C3);
 
   // Surfaces
@@ -23,7 +24,8 @@ abstract final class MiseColors {
 
   // Borders and controls
   static const border = Color(0xFFD1D5D1); // light border token
-  static const controlStroke = Color(0xFFC7C7CC); // stroke used in exported screens
+  // Stroke actually used in the exported screens.
+  static const controlStroke = Color(0xFFC7C7CC);
   static const placeholder = Color(0xFF8E8E93);
 
   // Disabled
@@ -39,4 +41,5 @@ abstract final class MiseColors {
 
   // Errors and destructive actions
   static const error = Color(0xFFB5473C);
+  static const errorPressed = Color(0xFF93372E); // not in D2: darkened error
 }
