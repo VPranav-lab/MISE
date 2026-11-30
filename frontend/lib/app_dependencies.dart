@@ -8,6 +8,8 @@ import 'core/router/app_router.dart';
 import 'core/session/session_controller.dart';
 import 'core/session/token_storage.dart';
 import 'features/auth/data/auth_repository.dart';
+import 'features/cooking/screens/cooking_mode_screen.dart';
+import 'features/cooking/voice_service.dart';
 import 'features/pantry/data/product_lookup.dart';
 
 /// Creates the app-wide services once and exposes them to every screen.
@@ -16,8 +18,12 @@ import 'features/pantry/data/product_lookup.dart';
 /// `context.watch<SessionController>()` (rebuild on change). Frontend B's
 /// repositories (shopping, household...) take the same [api].
 class AppDependencies {
-  AppDependencies({required this.tokens, required this.api})
-    : auth = AuthRepository(api: api, tokens: tokens) {
+  AppDependencies({
+    required this.tokens,
+    required this.api,
+    VoiceServiceFactory? voiceFactory,
+  }) : auth = AuthRepository(api: api, tokens: tokens),
+       voiceFactory = voiceFactory ?? DeviceVoiceService.new {
     session = SessionController(auth);
     // When the API finds the session invalid, go back to login.
     api.onSessionExpired = session.sessionExpired;
@@ -34,6 +40,9 @@ class AppDependencies {
   final TokenStorage tokens;
   final ApiClient api;
   final AuthRepository auth;
+
+  /// A new microphone/TTS service for each cooking session.
+  final VoiceServiceFactory voiceFactory;
   late final SessionController session;
 
   /// Created once: rebuilding it would reset the navigation stack.
@@ -44,6 +53,7 @@ class AppDependencies {
     Provider<AuthRepository>.value(value: auth),
     // Local catalogue until the backend barcode lookup exists.
     Provider<ProductLookup>.value(value: const LocalProductLookup()),
+    Provider<VoiceServiceFactory>.value(value: voiceFactory),
     ChangeNotifierProvider<SessionController>.value(value: session),
   ];
 }

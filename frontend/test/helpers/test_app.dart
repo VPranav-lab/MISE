@@ -7,6 +7,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import 'fake_backend.dart';
+import 'fake_voice.dart';
 
 typedef TestDeps = ({
   AppDependencies deps,
@@ -15,7 +16,7 @@ typedef TestDeps = ({
 });
 
 /// App services wired to a [FakeBackend], for whole-app widget tests.
-TestDeps createTestDependencies() {
+TestDeps createTestDependencies({FakeVoiceService? voice}) {
   // Local pantry storage starts empty in every test.
   SharedPreferencesAsyncPlatform.instance =
       InMemorySharedPreferencesAsync.empty();
@@ -24,6 +25,7 @@ TestDeps createTestDependencies() {
     (_) => (401, FakeBackend.fail('AUTHENTICATION_REQUIRED')),
   );
   final deps = AppDependencies(
+    voiceFactory: voice == null ? FakeVoiceService.new : () => voice,
     tokens: tokens,
     api: ApiClient(
       baseUrl: 'http://test',

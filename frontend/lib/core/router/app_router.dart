@@ -11,6 +11,7 @@ import '../../features/auth/screens/unreachable_screen.dart';
 import '../../features/auth/screens/verify_email_screen.dart';
 import '../../features/auth/screens/welcome_screen.dart';
 import '../workspace/workspace_scope.dart';
+import '../../features/cooking/screens/cooking_mode_screen.dart';
 import '../../features/pantry/screens/add_food_screen.dart';
 import '../../features/pantry/screens/pantry_screen.dart';
 import '../../features/recipes/screens/recipe_details_screen.dart';
@@ -96,6 +97,14 @@ GoRouter createAppRouter(SessionController session) {
                 path: ':id',
                 builder: (_, state) =>
                     RecipeDetailsScreen(recipeId: state.pathParameters['id']!),
+                routes: [
+                  GoRoute(
+                    path: 'cook',
+                    builder: (_, state) => CookingModeScreen(
+                      recipeId: state.pathParameters['id']!,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
