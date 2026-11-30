@@ -4,6 +4,7 @@ import '../core/theme/mise_colors.dart';
 import '../core/theme/mise_spacing.dart';
 import '../core/theme/mise_text.dart';
 import 'atoms_gallery_section.dart';
+import 'molecules_gallery_section.dart';
 
 /// Development-only page that shows every design token, to compare the
 /// Flutter rendering with the D2 asset sheets. Atoms and molecules will be
@@ -59,6 +60,7 @@ class ThemeGalleryPage extends StatelessWidget {
           children: [
             const Text('Design tokens', style: MiseText.h1),
             const SizedBox(height: MiseSpacing.xl),
+            const MoleculesGallerySection(),
             const AtomsGallerySection(),
             const Text('COLOURS', style: MiseText.section),
             const SizedBox(height: MiseSpacing.md),
