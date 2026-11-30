@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 
 import '../../dev/placeholder_screens.dart';
+import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/splash_screen.dart';
 import '../../features/auth/screens/unreachable_screen.dart';
 import '../../features/auth/screens/welcome_screen.dart';
@@ -31,6 +32,7 @@ GoRouter createAppRouter(SessionController session) {
         path: AppRoutes.welcome,
         builder: (_, _) => const WelcomeScreen(),
       ),
+      GoRoute(path: AppRoutes.login, builder: (_, _) => const LoginScreen()),
       GoRoute(
         path: AppRoutes.onboarding,
         builder: (_, _) => const OnboardingPlaceholder(),
