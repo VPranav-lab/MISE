@@ -1,8 +1,10 @@
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
 import 'core/api/api_client.dart';
 import 'core/config/app_config.dart';
+import 'core/router/app_router.dart';
 import 'core/session/session_controller.dart';
 import 'core/session/token_storage.dart';
 import 'features/auth/data/auth_repository.dart';
@@ -32,6 +34,9 @@ class AppDependencies {
   final ApiClient api;
   final AuthRepository auth;
   late final SessionController session;
+
+  /// Created once: rebuilding it would reset the navigation stack.
+  late final GoRouter router = createAppRouter(session);
 
   List<SingleChildWidget> get providers => [
     Provider<ApiClient>.value(value: api),

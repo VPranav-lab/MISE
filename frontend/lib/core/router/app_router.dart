@@ -1,0 +1,44 @@
+import 'package:go_router/go_router.dart';
+
+import '../../dev/placeholder_screens.dart';
+import '../../features/auth/screens/splash_screen.dart';
+import '../../features/auth/screens/unreachable_screen.dart';
+import '../../features/auth/screens/welcome_screen.dart';
+import '../session/session_controller.dart';
+import 'app_routes.dart';
+
+/// Builds the app router.
+///
+/// `refreshListenable: session` re-runs [sessionRedirect] every time the
+/// session changes, so logging in, logging out or an expired session moves
+/// the user to the right screen without any screen doing it by hand.
+GoRouter createAppRouter(SessionController session) {
+  return GoRouter(
+    initialLocation: AppRoutes.splash,
+    refreshListenable: session,
+    redirect: (context, state) => sessionRedirect(
+      status: session.status,
+      needsOnboarding: session.needsOnboarding,
+      location: state.matchedLocation,
+    ),
+    routes: [
+      GoRoute(path: AppRoutes.splash, builder: (_, _) => const SplashScreen()),
+      GoRoute(
+        path: AppRoutes.unreachable,
+        builder: (_, _) => const UnreachableScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.welcome,
+        builder: (_, _) => const WelcomeScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.onboarding,
+        builder: (_, _) => const OnboardingPlaceholder(),
+      ),
+      GoRoute(
+        path: AppRoutes.pantry,
+        builder: (_, _) => const HomePlaceholder(),
+      ),
+    ],
+  );
+}

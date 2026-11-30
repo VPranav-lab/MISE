@@ -3,20 +3,16 @@ import 'package:provider/provider.dart';
 
 import 'app_dependencies.dart';
 import 'core/theme/mise_theme.dart';
-import 'dev/theme_gallery_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final dependencies = AppDependencies.production();
-  // Check the stored session in the background while the first frame shows.
+  // Check the stored session while the splash screen shows.
   dependencies.session.restore();
   runApp(MiseApp(dependencies: dependencies));
 }
 
-/// Root widget of the MISE app.
-///
-/// For now it opens the design-token gallery. The router with session
-/// redirects (increment 6) will replace `home`.
+/// Root widget of the MISE app: shared services, theme and router.
 class MiseApp extends StatelessWidget {
   const MiseApp({super.key, required this.dependencies});
 
@@ -26,11 +22,11 @@ class MiseApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: dependencies.providers,
-      child: MaterialApp(
+      child: MaterialApp.router(
         title: 'MISE',
         debugShowCheckedModeBanner: false,
         theme: MiseTheme.light(),
-        home: const ThemeGalleryPage(),
+        routerConfig: dependencies.router,
       ),
     );
   }
