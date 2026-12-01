@@ -73,6 +73,12 @@ const ShoppingItem = sequelize.define(
             allowNull: true,
             defaultValue: null
         },
+        lowStockProductKey: {
+            type: DataTypes.STRING(160),
+            field: 'low_stock_product_key',
+            allowNull: true,
+            defaultValue: null
+        },
         restockedPantryItemId: {
             type: DataTypes.BIGINT.UNSIGNED,
             field: 'restocked_pantry_item_id',

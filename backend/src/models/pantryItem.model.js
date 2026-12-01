@@ -58,6 +58,13 @@ const PantryItem = sequelize.define(
             allowNull: true,
             defaultValue: null
         },
+
+        imagePublicId: {
+            type: DataTypes.STRING(255),
+            allowNull: true,
+            field: 'image_public_id'
+        },
+
         createdBy: {
             type: DataTypes.BIGINT.UNSIGNED,
             field: 'created_by',

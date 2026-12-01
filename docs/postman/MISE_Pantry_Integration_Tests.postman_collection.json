@@ -1,0 +1,2291 @@
+{
+  "info": {
+    "_postman_id": "6af37a49-019a-488e-b2d3-da77096adfe0",
+    "name": "MISE - Pantry Integration Tests",
+    "description": "Step 46 Pantry integration tests for the existing MISE account. No signup, new user, household creation, onboarding changes or workspace switching are performed. Enter the existing account identifier and password in the MISE Local Pantry Testing environment. Run requests in order. Login stores the access token; the workspace-context request stores the currently active personal or household workspace ID. The collection creates uniquely named Pantry test items and deletes them near the end. Image requests require selecting a local file in the form-data field named image. For low-stock task verification, inspect shopping_items in MySQL because the Shopping List read API is not part of this Pantry module.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const base = pm.environment.get('baseUrl');",
+          "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Existing account and active workspace",
+      "item": [
+        {
+          "name": "01 - Login with existing account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "const identifier = pm.environment.get('identifier');",
+                  "const password = pm.environment.get('password');",
+                  "if (!identifier || !password) throw new Error('Enter the existing account identifier and current password in the selected environment');",
+                  "pm.variables.set('loginBody', JSON.stringify({ identifier, password }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 200', () => pm.response.to.have.status(200));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('Login successful', () => pm.expect(b.success).to.eql(true));",
+                  "    const d = b.data;",
+                  "    check('Access token returned', () => pm.expect(d.session.accessToken).to.be.a('string').and.not.empty);",
+                  "    if (passed) {",
+                  "        pm.environment.set('accessToken', d.session.accessToken);",
+                  "        pm.environment.set('userId', String(d.user.id));",
+                  "        pm.environment.set('username', d.user.username || '');",
+                  "        pm.environment.set('runTag', 'PANTRY_' + Date.now());",
+                  "        pm.environment.set('itemName', 'MISE Test Milk ' + pm.environment.get('runTag'));",
+                  "        pm.environment.set('updatedItemName', 'MISE Test Milk Updated ' + pm.environment.get('runTag'));",
+                  "        pm.environment.set('removeItemName', 'MISE Test Remove ' + pm.environment.get('runTag'));",
+                  "    }",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "description": "Uses the existing verified MISE account. No signup or new account is created. Enter the existing identifier and password in the environment."
+        },
+        {
+          "name": "02 - Resolve existing active workspace",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/context",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 200', () => pm.response.to.have.status(200));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const d = b.data;",
+                  "    check('Onboarding completed', () => pm.expect(d.onboardingCompleted).to.eql(true));",
+                  "    check('Active workspace exists', () => { pm.expect(d.workspace).to.be.an('object'); pm.expect(String(d.workspace.id)).to.match(/^[1-9]\\d*$/); pm.expect(['PERSONAL', 'HOUSEHOLD']).to.include(d.workspace.mode); });",
+                  "    if (passed) {",
+                  "        pm.environment.set('workspaceId', String(d.workspace.id));",
+                  "        pm.environment.set('workspaceMode', d.workspace.mode);",
+                  "        if (d.workspace.mode === 'PERSONAL') pm.environment.set('personalId', String(d.workspace.id));",
+                  "        if (d.workspace.mode === 'HOUSEHOLD' && d.workspace.household) {",
+                  "            pm.environment.set('houseId', String(d.workspace.household.id));",
+                  "            pm.environment.set('houseWorkspaceId', String(d.workspace.id));",
+                  "        }",
+                  "    }",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "description": "Reads the current workspace for the existing account. It does not create, switch or delete a workspace. The returned workspace ID is saved as workspaceId."
+        }
+      ]
+    },
+    {
+      "name": "02 - Pantry CRUD, batches and stock",
+      "item": [
+        {
+          "name": "03 - List Pantry items",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items?search=&filter=ALL",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 200', () => pm.response.to.have.status(200));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const d = b.data;",
+                  "    check('Pantry items array returned', () => pm.expect(d.items).to.be.an('array'));",
+                  "    check('Pantry summary returned', () => pm.expect(d.summary).to.be.an('object'));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "description": "An empty items array is a valid result if this workspace has no Pantry items."
+        },
+        {
+          "name": "04 - Create test Pantry item",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"{{itemName}}\",\n    \"quantity\": \"1.000\",\n    \"unit\": \"LITERS\",\n    \"storageLocation\": \"FRIDGE\",\n    \"expiryDate\": \"2027-01-10\",\n    \"minimumStock\": \"0.250\",\n    \"packageQuantity\": 1,\n    \"packageUnit\": \"LITERS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 201', () => pm.response.to.have.status(201));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const d = b.data;",
+                  "    const item = d.item;",
+                  "    check('Created Pantry item returned', () => { pm.expect(item).to.be.an('object'); pm.expect(item.id).to.exist; });",
+                  "    check('Initial batch ID returned', () => pm.expect(d.addedBatchId).to.exist);",
+                  "    if (passed) {",
+                  "        pm.environment.set('itemId', String(item.id));",
+                  "        pm.environment.set('batchId', String(d.addedBatchId));",
+                  "        pm.environment.set('expectedTotalQuantity', String(item.totalQuantity));",
+                  "    }",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "description": "Creates a uniquely named test item and saves itemId and the initial batch ID to the environment. The collection deletes its test records near the end."
+        },
+        {
+          "name": "05 - Get created Pantry item",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{itemId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 200', () => pm.response.to.have.status(200));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const item = b.data.item || b.data;",
+                  "    check('Correct Pantry item returned', () => pm.expect(String(item.id)).to.eql(pm.environment.get('itemId')));",
+                  "    check('Image URL field exists', () => pm.expect(item).to.have.property('imageUrl'));",
+                  "    if (passed) pm.environment.set('expectedTotalQuantity', String(item.totalQuantity));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 - Search and filter Pantry items",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items?search=MISE&filter=ALL&storageLocation=FRIDGE",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 200', () => pm.response.to.have.status(200));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const d = b.data;",
+                  "    check('Filtered items array returned', () => pm.expect(d.items).to.be.an('array'));",
+                  "    check('Test item appears in search', () => pm.expect(d.items.some(x => String(x.id) === pm.environment.get('itemId'))).to.eql(true));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 - Reject access through another workspace ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "18446744073709551615"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{itemId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('Expected HTTP status', () => pm.expect([400, 403, 404, 409]).to.include(pm.response.code));",
+                  "let b = null;",
+                  "check('JSON error response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is false', () => pm.expect(b.success).to.eql(false));",
+                  "    check('Workspace access denied', () => pm.expect(b.success).to.eql(false));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "description": "Uses a non-existent workspace identifier. The request must not return Pantry data."
+        },
+        {
+          "name": "08 - Add another stock batch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{itemId}}/batches",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"quantity\": \"0.500\",\n    \"storageLocation\": \"FRIDGE\",\n    \"expiryDate\": \"2027-01-20\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 201', () => pm.response.to.have.status(201));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const d = b.data;",
+                  "    check('Added batch ID returned', () => pm.expect(d.addedBatchId).to.exist);",
+                  "    check('Updated item returned', () => pm.expect(String(d.item.id)).to.eql(pm.environment.get('itemId')));",
+                  "    if (passed) pm.environment.set('batchId', String(d.addedBatchId));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 - Update stock batch",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{itemId}}/batches/{{batchId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"quantity\": \"0.750\",\n    \"storageLocation\": \"CUPBOARD\",\n    \"expiryDate\": \"2027-01-25\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 200', () => pm.response.to.have.status(200));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const d = b.data;",
+                  "    check('Updated batch ID matches', () => pm.expect(String(d.updatedBatchId)).to.eql(pm.environment.get('batchId')));",
+                  "    check('Updated Pantry item returned', () => pm.expect(d.item).to.be.an('object'));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 - Consume Pantry quantity",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{itemId}}/consume",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"quantity\": \"0.250\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 200', () => pm.response.to.have.status(200));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const d = b.data;",
+                  "    check('Consumed quantity returned', () => pm.expect(String(d.consumedQuantity)).to.eql('0.250'));",
+                  "    check('Updated Pantry item returned', () => pm.expect(d.item).to.be.an('object'));",
+                  "    if (passed) pm.environment.set('expectedTotalQuantity', String(d.item.totalQuantity));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 - Delete added stock batch",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{itemId}}/batches/{{batchId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 200', () => pm.response.to.have.status(200));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const d = b.data;",
+                  "    check('Deleted batch ID matches', () => pm.expect(String(d.deletedBatchId)).to.eql(pm.environment.get('batchId')));",
+                  "    check('Removed quantity returned', () => pm.expect(d.removedQuantity).to.exist);",
+                  "    check('Updated Pantry item returned', () => pm.expect(d.item).to.be.an('object'));",
+                  "    if (passed) pm.environment.set('expectedTotalQuantity', String(d.item.totalQuantity));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 - Edit item and trigger low stock",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{itemId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"{{updatedItemName}}\",\n    \"minimumStock\": \"2.000\",\n    \"packageQuantity\": 1,\n    \"packageUnit\": \"LITERS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 200', () => pm.response.to.have.status(200));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const item = b.data.item || b.data;",
+                  "    check('Item name updated', () => pm.expect(item.name).to.eql(pm.environment.get('updatedItemName')));",
+                  "    check('Minimum stock updated', () => pm.expect(Number(item.minimumStock)).to.eql(2));",
+                  "    check('Item is low stock', () => pm.expect(item.lowStock).to.eql(true));",
+                  "    if (passed) pm.environment.set('itemName', item.name);",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "description": "Sets the threshold above remaining stock and should create or reconcile one LOW_STOCK Quick List task. After this request, verify the record in MySQL Workbench with: SELECT id, workspace_id, name, quantity, unit, status, source, source_pantry_item_id, low_stock_product_key FROM shopping_items WHERE workspace_id = '<workspaceId>' AND source = 'LOW_STOCK' AND low_stock_product_key = CONCAT('N:', '<updatedItemName>') AND status IN ('TO_BUY','CLAIMED','PURCHASED_AWAITING_PANTRY'). The Shopping List read API is not part of this Pantry module."
+        },
+        {
+          "name": "13 - Verify LOW_STOCK filter",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items?search=MISE&filter=LOW_STOCK",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 200', () => pm.response.to.have.status(200));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const d = b.data;",
+                  "    check('Low stock items array returned', () => pm.expect(d.items).to.be.an('array'));",
+                  "    check('Test item appears in low stock filter', () => pm.expect(d.items.some(x => String(x.id) === pm.environment.get('itemId'))).to.eql(true));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14 - Refresh item and save exact quantity",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{itemId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 200', () => pm.response.to.have.status(200));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const item = b.data.item || b.data;",
+                  "    check('Current quantity is positive', () => pm.expect(Number(item.totalQuantity)).to.be.above(0));",
+                  "    if (passed) pm.environment.set('expectedTotalQuantity', String(item.totalQuantity));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15 - Change threshold again without creating a duplicate task",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{itemId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"minimumStock\": \"2.500\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 200', () => pm.response.to.have.status(200));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const item = b.data.item || b.data;",
+                  "    check('Item remains low stock', () => pm.expect(item.lowStock).to.eql(true));",
+                  "    check('Updated threshold', () => pm.expect(Number(item.minimumStock)).to.eql(2.5));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "description": "After sending, verify that only one outstanding automatic task exists for this product. Run in MySQL Workbench: SELECT workspace_id, unit, low_stock_product_key, COUNT(*) AS task_count FROM shopping_items WHERE source = 'LOW_STOCK' AND status IN ('TO_BUY','CLAIMED','PURCHASED_AWAITING_PANTRY') GROUP BY workspace_id, unit, low_stock_product_key HAVING COUNT(*) > 1; Expected result: zero rows."
+        },
+        {
+          "name": "16 - Reject stale deletion quantity",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{itemId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"confirm\": true,\n    \"reason\": \"CONSUMED\",\n    \"expectedTotalQuantity\": \"999.000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('Expected HTTP status', () => pm.expect([409]).to.include(pm.response.code));",
+                  "let b = null;",
+                  "check('JSON error response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is false', () => pm.expect(b.success).to.eql(false));",
+                  "    check('PANTRY_QUANTITY_CHANGED', () => pm.expect(b.error.code).to.eql('PANTRY_QUANTITY_CHANGED'));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "description": "This request must fail safely and leave the Pantry item and all batches unchanged."
+        }
+      ]
+    },
+    {
+      "name": "03 - Barcode lookup",
+      "item": [
+        {
+          "name": "17 - Lookup known barcode",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products/barcode/{{barcode}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 200', () => pm.response.to.have.status(200));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const d = b.data;",
+                  "    check('Barcode returned', () => pm.expect(String(d.barcode)).to.eql(pm.environment.get('barcode')));",
+                  "    check('Product name returned', () => pm.expect(d.name).to.be.a('string').and.not.empty);",
+                  "    check('Provider identified', () => pm.expect(d.source).to.eql('OPEN_FOOD_FACTS'));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "description": "Uses the existing Nutella EAN-13 example barcode. Requires network access to Open Food Facts on the backend."
+        },
+        {
+          "name": "18 - Reject unknown barcode",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products/barcode/0000000000000",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('Expected HTTP status', () => pm.expect([404]).to.include(pm.response.code));",
+                  "let b = null;",
+                  "check('JSON error response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is false', () => pm.expect(b.success).to.eql(false));",
+                  "    check('PRODUCT_NOT_FOUND', () => pm.expect(b.error.code).to.eql('PRODUCT_NOT_FOUND'));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19 - Reject invalid barcode format",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products/barcode/123",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('Expected HTTP status', () => pm.expect([400]).to.include(pm.response.code));",
+                  "let b = null;",
+                  "check('JSON error response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is false', () => pm.expect(b.success).to.eql(false));",
+                  "    check('VALIDATION_ERROR', () => pm.expect(b.error.code).to.eql('VALIDATION_ERROR'));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Pantry image management",
+      "item": [
+        {
+          "name": "20 - Reject image upload without a file",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{itemId}}/image",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('Expected HTTP status', () => pm.expect([400]).to.include(pm.response.code));",
+                  "let b = null;",
+                  "check('JSON error response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is false', () => pm.expect(b.success).to.eql(false));",
+                  "    check('IMAGE_REQUIRED', () => pm.expect(b.error.code).to.eql('IMAGE_REQUIRED'));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "21 - Upload Pantry image",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{itemId}}/image",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 200', () => pm.response.to.have.status(200));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const d = b.data;",
+                  "    check('Image URL returned', () => pm.expect(d.imageUrl).to.be.a('string').and.match(/^https:\\/\\/\\//));",
+                  "    check('Pantry item ID returned', () => pm.expect(String(d.pantryItemId)).to.eql(pm.environment.get('itemId')));",
+                  "    if (passed) pm.environment.set('imageUrl', d.imageUrl);",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "description": "Before sending, select a JPEG, PNG or WebP file in the form-data image field. Maximum upload size is 5 MB."
+        },
+        {
+          "name": "22 - Replace Pantry image",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{itemId}}/image",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 200', () => pm.response.to.have.status(200));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const d = b.data;",
+                  "    check('Replacement image URL returned', () => pm.expect(d.imageUrl).to.be.a('string').and.match(/^https:\\/\\/\\//));",
+                  "    if (passed) pm.environment.set('imageUrl', d.imageUrl);",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "description": "Select a different local image file to verify replacement and cleanup of the previous Cloudinary image."
+        },
+        {
+          "name": "23 - Remove Pantry image",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{itemId}}/image",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 200', () => pm.response.to.have.status(200));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const d = b.data;",
+                  "    check('Image URL cleared', () => pm.expect(d.imageUrl).to.eql(null));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24 - Upload image before Pantry item deletion",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{itemId}}/image",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 200', () => pm.response.to.have.status(200));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const d = b.data;",
+                  "    check('Image URL returned', () => pm.expect(d.imageUrl).to.be.a('string').and.match(/^https:\\/\\/\\//));",
+                  "    if (passed) pm.environment.set('imageUrl', d.imageUrl);",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "description": "Select an image file. The final product deletion request will exercise Cloudinary cleanup."
+        }
+      ]
+    },
+    {
+      "name": "05 - Deletion and cleanup",
+      "item": [
+        {
+          "name": "25 - Delete consumed Pantry item and preserve replenishment",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{itemId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"confirm\": true,\n    \"reason\": \"CONSUMED\",\n    \"expectedTotalQuantity\": \"{{expectedTotalQuantity}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken') || !pm.environment.get('workspaceId')) throw new Error('Run login and workspace resolution first');",
+                  "if (!pm.environment.get('expectedTotalQuantity')) throw new Error('Run Refresh item and save exact quantity first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 200', () => pm.response.to.have.status(200));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const d = b.data;",
+                  "    check('Pantry item deleted', () => pm.expect(d.deleted).to.eql(true));",
+                  "    check('Deletion reason is CONSUMED', () => pm.expect(d.reason).to.eql('CONSUMED'));",
+                  "    check('Replenishment task ID returned', () => pm.expect(d.replenishmentTaskId).to.exist);",
+                  "    if (passed) pm.environment.set('deletedItemId', String(d.itemId));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "description": "Deletes the test product after consumption. Since its threshold was raised above stock, an automatic LOW_STOCK task should already exist and be preserved/reconciled. The uploaded Cloudinary image is also cleaned up after the database transaction commits."
+        },
+        {
+          "name": "26 - Confirm consumed item no longer exists",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{deletedItemId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('Expected HTTP status', () => pm.expect([404]).to.include(pm.response.code));",
+                  "let b = null;",
+                  "check('JSON error response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is false', () => pm.expect(b.success).to.eql(false));",
+                  "    check('PANTRY_ITEM_NOT_FOUND', () => pm.expect(b.error.code).to.eql('PANTRY_ITEM_NOT_FOUND'));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "27 - Create item for intentional removal test",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"{{removeItemName}}\",\n    \"quantity\": \"2.000\",\n    \"unit\": \"PIECES\",\n    \"storageLocation\": \"CUPBOARD\",\n    \"expiryDate\": null,\n    \"minimumStock\": \"0.000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 201', () => pm.response.to.have.status(201));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const d = b.data;",
+                  "    check('Intentional-removal test item returned', () => pm.expect(d.item.id).to.exist);",
+                  "    if (passed) {",
+                  "        pm.environment.set('removeItemId', String(d.item.id));",
+                  "        pm.environment.set('removeExpectedTotalQuantity', String(d.item.totalQuantity));",
+                  "    }",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "28 - Delete item intentionally removed",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{removeItemId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"confirm\": true,\n    \"reason\": \"REMOVED\",\n    \"expectedTotalQuantity\": \"{{removeExpectedTotalQuantity}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken') || !pm.environment.get('workspaceId')) throw new Error('Run login and workspace resolution first');",
+                  "if (!pm.environment.get('removeItemId') || !pm.environment.get('removeExpectedTotalQuantity')) throw new Error('Run Create item for intentional removal test first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('HTTP 200', () => pm.response.to.have.status(200));",
+                  "let b = null;",
+                  "check('JSON response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is true', () => pm.expect(b.success).to.eql(true));",
+                  "    const d = b.data;",
+                  "    check('Pantry item deleted', () => pm.expect(d.deleted).to.eql(true));",
+                  "    check('Deletion reason is REMOVED', () => pm.expect(d.reason).to.eql('REMOVED'));",
+                  "    check('No replenishment task generated', () => pm.expect(d.replenishmentTaskId).to.eql(null));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "29 - Confirm intentionally removed item no longer exists",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{removeItemId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('Expected HTTP status', () => pm.expect([404]).to.include(pm.response.code));",
+                  "let b = null;",
+                  "check('JSON error response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is false', () => pm.expect(b.success).to.eql(false));",
+                  "    check('PANTRY_ITEM_NOT_FOUND', () => pm.expect(b.error.code).to.eql('PANTRY_ITEM_NOT_FOUND'));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 - Validation and workspace security",
+      "item": [
+        {
+          "name": "30 - Reject zero Pantry quantity",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"MISE Invalid Zero Quantity\",\n    \"quantity\": \"0.000\",\n    \"unit\": \"LITERS\",\n    \"storageLocation\": \"FRIDGE\",\n    \"expiryDate\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('Expected HTTP status', () => pm.expect([400]).to.include(pm.response.code));",
+                  "let b = null;",
+                  "check('JSON error response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is false', () => pm.expect(b.success).to.eql(false));",
+                  "    check('VALIDATION_ERROR', () => pm.expect(b.error.code).to.eql('VALIDATION_ERROR'));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "31 - Reject unsupported image type",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{itemId}}/image",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('Expected HTTP status', () => pm.expect([400]).to.include(pm.response.code));",
+                  "let b = null;",
+                  "check('JSON error response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is false', () => pm.expect(b.success).to.eql(false));",
+                  "    check('INVALID_IMAGE_TYPE', () => pm.expect(b.error.code).to.eql('INVALID_IMAGE_TYPE'));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "description": "Manual negative test: select a non-image file such as a .txt file before sending."
+        },
+        {
+          "name": "32 - Reject image larger than 5 MB",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{workspaceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/pantry/items/{{itemId}}/image",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || '')) throw new Error('Local development URL required');",
+                  "if (!pm.environment.get('accessToken')) throw new Error('Run login first');",
+                  "if (!pm.environment.get('workspaceId')) throw new Error('Run Resolve active workspace first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check('Expected HTTP status', () => pm.expect([413]).to.include(pm.response.code));",
+                  "let b = null;",
+                  "check('JSON error response', () => { b = pm.response.json(); pm.expect(b).to.be.an('object'); });",
+                  "if (b) {",
+                  "    check('success is false', () => pm.expect(b.success).to.eql(false));",
+                  "    check('IMAGE_TOO_LARGE', () => pm.expect(b.error.code).to.eql('IMAGE_TOO_LARGE'));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "description": "Manual negative test: select an image larger than 5 MB before sending."
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "barcode",
+      "value": "3017620422003",
+      "type": "string"
+    }
+  ]
+}
