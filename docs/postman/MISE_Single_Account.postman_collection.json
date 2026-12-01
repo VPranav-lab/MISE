@@ -1,0 +1,3174 @@
+{
+  "info": {
+    "_postman_id": "7623fd9d-3a40-4e25-b326-480eeef848f4",
+    "name": "MISE - Single Account Household and Workspace",
+    "description": "Local development only. Reuses an existing verified account with no household membership. Creates and deletes a temporary household. Does not verify successful multi-user operations. Run folders in order, one iteration. Do not use a real account.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Existing account and Personal Use",
+      "item": [
+        {
+          "name": "01 - Login existing verified account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "const identifier = pm.environment.get(\"identifier\");",
+                  "const password = pm.environment.get(\"password\");",
+                  "if (!identifier || !password) throw new Error(\"Enter existing account identifier and current password\");",
+                  "pm.variables.set(\"loginBody\", JSON.stringify({identifier, password}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"Verified personal account\", () => { pm.expect(d.user.emailVerified).to.eql(true); pm.expect(d.workspace.mode).to.eql(\"PERSONAL\"); pm.expect(d.session.accessToken).to.be.a(\"string\").and.not.empty; pm.expect(d.workspace.personalWorkspaceId).to.match(/^[1-9]\\d*$/); });",
+                  "if (passed) {",
+                  "    pm.environment.set(\"accessToken\", d.session.accessToken);",
+                  "    pm.environment.set(\"userId\", String(d.user.id));",
+                  "    pm.environment.set(\"username\", d.user.username);",
+                  "    pm.environment.set(\"personalId\", String(d.workspace.personalWorkspaceId));",
+                  "    pm.environment.set(\"runTag\", \"MISE_SINGLE_\" + Date.now());",
+                  "    pm.environment.unset(\"houseId\"); pm.environment.unset(\"houseWorkspaceId\"); pm.environment.unset(\"code\"); pm.environment.unset(\"oldCode\");",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "02 - Read initial context",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/workspaces/context",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "workspaces",
+                "context"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"Account is unonboarded or personal\", () => { pm.expect(d.onboardingCompleted).to.be.a(\"boolean\"); if (d.onboardingCompleted) { pm.expect(d.nextScreen).to.eql(\"MAIN_APP\"); pm.expect(d.workspace.mode).to.eql(\"PERSONAL\"); pm.expect(d.workspace.id).to.eql(pm.environment.get(\"personalId\")); } else { pm.expect(d.nextScreen).to.eql(\"ONBOARDING\"); pm.expect(d.workspace).to.eql(null); } });",
+                  "if (passed) {",
+                  "    pm.environment.set(\"initialOnboarded\", String(d.onboardingCompleted));",
+                  "    if (d.onboardingCompleted) pm.environment.set(\"personalTimezone\", d.workspace.timezone);",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "03 - Reject missing access token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/workspaces/context",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "workspaces",
+                "context"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"AUTHENTICATION_REQUIRED\", () => pm.expect(b.error.code).to.eql(\"AUTHENTICATION_REQUIRED\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "04 - Household access before Personal Use",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"Correct permission error\", () => { pm.expect(b.error.code).to.eql(pm.environment.get(\"initialOnboarded\") === \"true\" ? \"HOUSEHOLD_MEMBERSHIP_REQUIRED\" : \"ONBOARDING_REQUIRED\"); });",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "05 - Invalid timezone rejected",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/workspaces/onboarding/personal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "workspaces",
+                "onboarding",
+                "personal"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"timezone\": \"InvalidTimezone\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"VALIDATION_ERROR\", () => pm.expect(b.error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "06 - Select Personal Use",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/workspaces/onboarding/personal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "workspaces",
+                "onboarding",
+                "personal"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"timezone\": \"{{timezone}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"Personal workspace restored\", () => { pm.expect(d.onboardingCompleted).to.eql(true); pm.expect(d.nextScreen).to.eql(\"MAIN_APP\"); pm.expect(d.workspace.mode).to.eql(\"PERSONAL\"); pm.expect(d.workspace.id).to.eql(pm.environment.get(\"personalId\")); pm.expect(d.workspace.household).to.eql(null); });",
+                  "check(\"Correct timezone\", () => { pm.expect(d.workspace.timezone).to.eql(pm.environment.get(\"initialOnboarded\") === \"true\" ? pm.environment.get(\"personalTimezone\") : pm.environment.get(\"timezone\")); });",
+                  "if (passed) {",
+                  "    pm.environment.set(\"personalTimezone\", d.workspace.timezone);",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "07 - Repeated onboarding preserves timezone",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/workspaces/onboarding/personal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "workspaces",
+                "onboarding",
+                "personal"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"timezone\": \"America/New_York\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"Personal workspace restored\", () => { pm.expect(d.onboardingCompleted).to.eql(true); pm.expect(d.nextScreen).to.eql(\"MAIN_APP\"); pm.expect(d.workspace.mode).to.eql(\"PERSONAL\"); pm.expect(d.workspace.id).to.eql(pm.environment.get(\"personalId\")); pm.expect(d.workspace.household).to.eql(null); });",
+                  "check(\"Timezone unchanged\", () => { pm.expect(d.workspace.timezone).to.eql(pm.environment.get(\"personalTimezone\")); });",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "08 - Personal context",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/workspaces/context",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "workspaces",
+                "context"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"Personal workspace restored\", () => { pm.expect(d.onboardingCompleted).to.eql(true); pm.expect(d.nextScreen).to.eql(\"MAIN_APP\"); pm.expect(d.workspace.mode).to.eql(\"PERSONAL\"); pm.expect(d.workspace.id).to.eql(pm.environment.get(\"personalId\")); pm.expect(d.workspace.household).to.eql(null); });",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "09 - Personal user cannot retrieve code",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current/invitation-code",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current",
+                "invitation-code"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"HOUSEHOLD_MEMBERSHIP_REQUIRED\", () => pm.expect(b.error.code).to.eql(\"HOUSEHOLD_MEMBERSHIP_REQUIRED\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "10 - Personal user cannot invite",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current/invitations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current",
+                "invitations"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"HOUSEHOLD_MEMBERSHIP_REQUIRED\", () => pm.expect(b.error.code).to.eql(\"HOUSEHOLD_MEMBERSHIP_REQUIRED\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "11 - Received invitations list",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/invitations/received",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "invitations",
+                "received"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"Invitations array\", () => { pm.expect(d.invitations).to.be.an(\"array\"); });",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "12 - Reject nonexistent invitation accept",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/invitations/18446744073709551615/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "invitations",
+                "18446744073709551615",
+                "accept"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"INVITATION_NOT_FOUND\", () => pm.expect(b.error.code).to.eql(\"INVITATION_NOT_FOUND\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "13 - Reject nonexistent invitation decline",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/invitations/18446744073709551615/decline",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "invitations",
+                "18446744073709551615",
+                "decline"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"INVITATION_NOT_FOUND\", () => pm.expect(b.error.code).to.eql(\"INVITATION_NOT_FOUND\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "14 - Reject malformed joining code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/join",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "join"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"invitationCode\": \"invalid\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"VALIDATION_ERROR\", () => pm.expect(b.error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 - Create and manage temporary household",
+      "item": [
+        {
+          "name": "15 - Reject empty name",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"  \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"VALIDATION_ERROR\", () => pm.expect(b.error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "16 - Reject client-supplied role",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Invalid\",\n  \"role\": \"MEMBER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"VALIDATION_ERROR\", () => pm.expect(b.error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "17 - Create temporary household",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{runTag}}\",\n  \"timezone\": \"{{timezone}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"Creator is administrator\", () => { pm.expect(d.onboardingCompleted).to.eql(true); pm.expect(d.nextScreen).to.eql(\"MAIN_APP\"); pm.expect(d.workspace.mode).to.eql(\"HOUSEHOLD\"); pm.expect(d.workspace.household.role).to.eql(\"ADMIN\"); pm.expect(d.workspace.household.name).to.eql(pm.environment.get(\"runTag\")); pm.expect(d.workspace.id).not.to.eql(pm.environment.get(\"personalId\")); pm.expect(d.invitationCode).to.match(/^[A-Za-z0-9_-]{16}$/); });",
+                  "if (passed) {",
+                  "    pm.environment.set(\"houseId\", String(d.workspace.household.id));",
+                  "    pm.environment.set(\"houseWorkspaceId\", String(d.workspace.id));",
+                  "    pm.environment.set(\"code\", d.invitationCode);",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "18 - Household context",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/workspaces/context",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "workspaces",
+                "context"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"Correct household and role\", () => { pm.expect(d.onboardingCompleted).to.eql(true); pm.expect(d.nextScreen).to.eql(\"MAIN_APP\"); pm.expect(d.workspace.mode).to.eql(\"HOUSEHOLD\"); pm.expect(d.workspace.id).to.eql(pm.environment.get(\"houseWorkspaceId\")); pm.expect(d.workspace.household.id).to.eql(pm.environment.get(\"houseId\")); pm.expect(d.workspace.household.role).to.eql(\"ADMIN\"); });",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "19 - Reject second household",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Second household\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"ALREADY_IN_HOUSEHOLD\", () => pm.expect(b.error.code).to.eql(\"ALREADY_IN_HOUSEHOLD\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "20 - Read code",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current/invitation-code",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current",
+                "invitation-code"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"Code matches\", () => { pm.expect(d.householdId).to.eql(pm.environment.get(\"houseId\")); pm.expect(d.invitationCode).to.eql(pm.environment.get(\"code\")); });",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "21 - View household details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"Household details\", () => { pm.expect(d.id).to.eql(pm.environment.get(\"houseId\")); pm.expect(d.name).to.eql(pm.environment.get(\"runTag\")); pm.expect(d.role).to.eql(\"ADMIN\"); pm.expect(d.memberCount).to.eql(1); });",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "22 - View members",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current",
+                "members"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"Only current administrator\", () => { pm.expect(d.memberCount).to.eql(1); pm.expect(d.members).to.have.lengthOf(1); pm.expect(d.members[0].userId).to.eql(pm.environment.get(\"userId\")); pm.expect(d.members[0].role).to.eql(\"ADMIN\"); pm.expect(d.members[0].isCurrentUser).to.eql(true); });",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "23 - Reject self invitation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current/invitations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current",
+                "invitations"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"CANNOT_INVITE_SELF\", () => pm.expect(b.error.code).to.eql(\"CANNOT_INVITE_SELF\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "24 - View empty sent invitations",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current/invitations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current",
+                "invitations"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"No sent invitations\", () => { pm.expect(d.invitations).to.have.lengthOf(0); });",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "25 - Household user cannot receive invitations",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/invitations/received",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "invitations",
+                "received"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"ALREADY_IN_HOUSEHOLD\", () => pm.expect(b.error.code).to.eql(\"ALREADY_IN_HOUSEHOLD\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "26 - Cannot switch to Personal Use directly",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/workspaces/onboarding/personal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "workspaces",
+                "onboarding",
+                "personal"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"ALREADY_IN_HOUSEHOLD\", () => pm.expect(b.error.code).to.eql(\"ALREADY_IN_HOUSEHOLD\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "27 - Cannot join while already member",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/join",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "join"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"invitationCode\": \"{{code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"ALREADY_IN_HOUSEHOLD\", () => pm.expect(b.error.code).to.eql(\"ALREADY_IN_HOUSEHOLD\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "28 - Rename household",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{runTag}}_Renamed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"Name changed\", () => { pm.expect(d.id).to.eql(pm.environment.get(\"houseId\")); pm.expect(d.name).to.eql(pm.environment.get(\"runTag\")+\"_Renamed\"); });",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "29 - Regenerate invitation code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current/invitation-code/regenerate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current",
+                "invitation-code",
+                "regenerate"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"New valid code\", () => { pm.expect(d.householdId).to.eql(pm.environment.get(\"houseId\")); pm.expect(d.invitationCode).to.match(/^[A-Za-z0-9_-]{16}$/); pm.expect(d.invitationCode).not.to.eql(pm.environment.get(\"code\")); });",
+                  "if (passed) {",
+                  "    pm.environment.set(\"oldCode\", pm.environment.get(\"code\"));",
+                  "    pm.environment.set(\"code\", d.invitationCode);",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "30 - Read regenerated code",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current/invitation-code",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current",
+                "invitation-code"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"Current code matches\", () => { pm.expect(d.invitationCode).to.eql(pm.environment.get(\"code\")); });",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "31 - Admin cannot leave directly",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current/leave",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current",
+                "leave"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"ADMIN_CANNOT_LEAVE\", () => pm.expect(b.error.code).to.eql(\"ADMIN_CANNOT_LEAVE\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "32 - Admin cannot remove self",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current/members/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current",
+                "members",
+                "{{userId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"CANNOT_REMOVE_SELF\", () => pm.expect(b.error.code).to.eql(\"CANNOT_REMOVE_SELF\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "33 - Admin cannot transfer to self",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current/transfer-admin",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current",
+                "transfer-admin"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"ALREADY_ADMIN\", () => pm.expect(b.error.code).to.eql(\"ALREADY_ADMIN\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "34 - Admin cannot remove nonexistent member",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current/members/18446744073709551615",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current",
+                "members",
+                "18446744073709551615"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"MEMBER_NOT_FOUND\", () => pm.expect(b.error.code).to.eql(\"MEMBER_NOT_FOUND\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "35 - Admin cannot transfer to nonexistent member",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current/transfer-admin",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current",
+                "transfer-admin"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"18446744073709551615\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"MEMBER_NOT_FOUND\", () => pm.expect(b.error.code).to.eql(\"MEMBER_NOT_FOUND\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 - Delete temporary household and restore personal workspace",
+      "item": [
+        {
+          "name": "36 - Reject deletion without confirmation",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirm\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"VALIDATION_ERROR\", () => pm.expect(b.error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "37 - Verify temporary household before deletion",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"Created test household only\", () => { pm.expect(d.id).to.eql(pm.environment.get(\"houseId\")); pm.expect(d.name).to.eql(pm.environment.get(\"runTag\")+\"_Renamed\"); pm.expect(d.memberCount).to.eql(1); });",
+                  "if (passed) {",
+                  "    pm.environment.set(\"deleteVerified\", pm.environment.get(\"houseId\"));",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "38 - Delete temporary household",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirm\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");",
+                  "if (!pm.environment.get(\"houseId\") || pm.environment.get(\"deleteVerified\") !== pm.environment.get(\"houseId\")) throw new Error(\"Run the preceding verification request first\");",
+                  "const r = await pm.sendRequest({url: pm.environment.get(\"baseUrl\") + \"/api/households/current\", method: \"GET\", header: {Authorization: \"Bearer \" + pm.environment.get(\"accessToken\")}});",
+                  "const h = r.json().data;",
+                  "if (r.code !== 200 || !h || h.id !== pm.environment.get(\"houseId\") || h.name !== pm.environment.get(\"runTag\") + \"_Renamed\" || h.memberCount !== 1 || h.role !== \"ADMIN\") { pm.execution.skipRequest(); throw new Error(\"Refusing deletion: current household is not the temporary test household\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"Personal workspace restored\", () => { pm.expect(d.onboardingCompleted).to.eql(true); pm.expect(d.nextScreen).to.eql(\"MAIN_APP\"); pm.expect(d.workspace.mode).to.eql(\"PERSONAL\"); pm.expect(d.workspace.id).to.eql(pm.environment.get(\"personalId\")); pm.expect(d.workspace.household).to.eql(null); });",
+                  "check(\"Deleted one-member test household\", () => { pm.expect(d.deleted).to.eql(true); pm.expect(d.householdId).to.eql(pm.environment.get(\"houseId\")); pm.expect(d.affectedMembers).to.eql(1); });",
+                  "if (passed) {",
+                  "    pm.environment.unset(\"deleteVerified\");",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "39 - Original personal context restored",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/workspaces/context",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "workspaces",
+                "context"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"Personal workspace restored\", () => { pm.expect(d.onboardingCompleted).to.eql(true); pm.expect(d.nextScreen).to.eql(\"MAIN_APP\"); pm.expect(d.workspace.mode).to.eql(\"PERSONAL\"); pm.expect(d.workspace.id).to.eql(pm.environment.get(\"personalId\")); pm.expect(d.workspace.household).to.eql(null); });",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "40 - Deleted household code rejected",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/join",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "join"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"invitationCode\": \"{{code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"INVALID_INVITATION_CODE\", () => pm.expect(b.error.code).to.eql(\"INVALID_INVITATION_CODE\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "41 - Old deleted code rejected",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/join",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "join"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"invitationCode\": \"{{oldCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"INVALID_INVITATION_CODE\", () => pm.expect(b.error.code).to.eql(\"INVALID_INVITATION_CODE\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "42 - No household details after deletion",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/households/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "households",
+                "current"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(false));",
+                  "check(\"HOUSEHOLD_MEMBERSHIP_REQUIRED\", () => pm.expect(b.error.code).to.eql(\"HOUSEHOLD_MEMBERSHIP_REQUIRED\"));",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "43 - Login again and confirm same account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "const identifier = pm.environment.get(\"identifier\");",
+                  "const password = pm.environment.get(\"password\");",
+                  "if (!identifier || !password) throw new Error(\"Enter existing account identifier and current password\");",
+                  "pm.variables.set(\"loginBody\", JSON.stringify({identifier, password}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"Verified personal account\", () => { pm.expect(d.user.emailVerified).to.eql(true); pm.expect(d.workspace.mode).to.eql(\"PERSONAL\"); pm.expect(d.session.accessToken).to.be.a(\"string\").and.not.empty; pm.expect(d.workspace.personalWorkspaceId).to.match(/^[1-9]\\d*$/); });",
+                  "check(\"Same personal workspace\", () => { pm.expect(d.workspace.personalWorkspaceId).to.eql(pm.environment.get(\"personalId\")); });",
+                  "if (passed) {",
+                  "    pm.environment.set(\"accessToken\", d.session.accessToken);",
+                  "}",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "44 - Onboarding persists after login",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/workspaces/context",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "workspaces",
+                "context"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(base || \"\")) throw new Error(\"Local development URL required\");",
+                  "if (!pm.environment.get(\"accessToken\")) throw new Error(\"Run login first\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = true;",
+                  "function check(name, fn) { pm.test(name, () => { try { fn(); } catch (e) { passed = false; throw e; } }); }",
+                  "check(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "let b;",
+                  "check(\"JSON response\", () => { b = pm.response.json(); pm.expect(b).to.be.an(\"object\"); });",
+                  "const d = b && b.data;",
+                  "check(\"Response success flag\", () => pm.expect(b.success).to.eql(true));",
+                  "check(\"Personal workspace restored\", () => { pm.expect(d.onboardingCompleted).to.eql(true); pm.expect(d.nextScreen).to.eql(\"MAIN_APP\"); pm.expect(d.workspace.mode).to.eql(\"PERSONAL\"); pm.expect(d.workspace.id).to.eql(pm.environment.get(\"personalId\")); pm.expect(d.workspace.household).to.eql(null); });",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    }
+  ]
+}

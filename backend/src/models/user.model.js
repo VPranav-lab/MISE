@@ -41,6 +41,12 @@ const User = sequelize.define(
             allowNull: true,
             defaultValue: null
         },
+        onboardingCompletedAt: {
+            type: DataTypes.DATE,
+            field: 'onboarding_completed_at',
+            allowNull: true,
+            defaultValue: null
+        },
         lastLoginAt: {
             type: DataTypes.DATE,
             field: 'last_login_at',
