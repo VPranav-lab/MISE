@@ -24,12 +24,12 @@ void main() {
       );
       expect(
         tester.getSemantics(find.bySemanticsLabel('List')),
-        containsSemantics(isButton: true, isSelected: true),
+        isSemantics(isButton: true, isSelected: true),
       );
       for (final other in ['Pantry', 'Recipes', 'Home']) {
         expect(
           tester.getSemantics(find.bySemanticsLabel(other)),
-          containsSemantics(isButton: true, isSelected: false),
+          isSemantics(isButton: true, isSelected: false),
         );
       }
       // The selected tile is the dark green one.
