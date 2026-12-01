@@ -31,7 +31,8 @@ void main() {
   testWidgets('suggestions are ranked and explained', (tester) async {
     await _openRecipes(tester);
 
-    expect(find.text('Recipes'), findsOneWidget);
+    // Screen title + bottom bar tab label.
+    expect(find.text('Recipes'), findsNWidgets(2));
     expect(find.text('Spinach & Egg Omelette'), findsOneWidget);
     expect(
       // Omelette and pasta both use the spinach and milk that expire soon.
