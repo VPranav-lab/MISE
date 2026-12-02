@@ -18,6 +18,7 @@ import '../../features/pantry/screens/pantry_screen.dart';
 import '../../features/recipes/screens/recipe_details_screen.dart';
 import '../../features/recipes/screens/recipes_screen.dart';
 import '../../features/home/screens/home_screen.dart';
+import '../../features/household/widgets/workspace_sync_gate.dart';
 import '../../features/shell/main_shell.dart';
 import '../../features/shopping/screens/shopping_list_screen.dart';
 import '../session/session_controller.dart';
@@ -87,7 +88,10 @@ GoRouter createAppRouter(SessionController session) {
       // Every workspace page shares the workspace controllers.
       ShellRoute(
         navigatorKey: workspaceNavigatorKey,
-        builder: (_, _, child) => WorkspaceScope(child: child),
+        // The gate first moves the session to the user's household (if
+        // any), then the scope builds that workspace's controllers.
+        builder: (_, _, child) =>
+            WorkspaceSyncGate(child: WorkspaceScope(child: child)),
         routes: [
           // Root tabs with the bottom bar (Frontend B's shell).
           StatefulShellRoute.indexedStack(
