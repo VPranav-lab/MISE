@@ -21,6 +21,7 @@ import '../../features/home/screens/home_screen.dart';
 import '../../features/onboarding/screens/onboarding_screen.dart';
 import '../../features/household/widgets/workspace_sync_gate.dart';
 import '../../features/shell/main_shell.dart';
+import '../../features/shopping/screens/shopping_item_form_screen.dart';
 import '../../features/shopping/screens/shopping_list_screen.dart';
 import '../session/session_controller.dart';
 import 'app_routes.dart';
@@ -145,6 +146,18 @@ GoRouter createAppRouter(SessionController session) {
                   GoRoute(
                     path: AppRoutes.shoppingList,
                     builder: (_, _) => const ShoppingListScreen(),
+                    routes: [
+                      // UI-06A details form, above the bar.
+                      GoRoute(
+                        path: 'item',
+                        parentNavigatorKey: workspaceNavigatorKey,
+                        builder: (_, state) => ShoppingItemFormScreen(
+                          args:
+                              state.extra as ShoppingItemFormArgs? ??
+                              const ShoppingItemFormArgs(),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

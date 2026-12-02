@@ -26,6 +26,7 @@ abstract final class AppRoutes {
 
   // Root tabs of Frontend B's shell
   static const shoppingList = '/list';
+  static const shoppingItem = '/list/item';
   static const home = '/home';
 
   /// Debug-only developer menu.
