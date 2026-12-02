@@ -18,6 +18,7 @@ import '../../features/pantry/screens/pantry_screen.dart';
 import '../../features/recipes/screens/recipe_details_screen.dart';
 import '../../features/recipes/screens/recipes_screen.dart';
 import '../../features/home/screens/home_screen.dart';
+import '../../features/onboarding/screens/onboarding_screen.dart';
 import '../../features/household/widgets/workspace_sync_gate.dart';
 import '../../features/shell/main_shell.dart';
 import '../../features/shopping/screens/shopping_list_screen.dart';
@@ -82,7 +83,7 @@ GoRouter createAppRouter(SessionController session) {
       ),
       GoRoute(
         path: AppRoutes.onboarding,
-        builder: (_, _) => const OnboardingPlaceholder(),
+        builder: (_, _) => const OnboardingScreen(),
       ),
       GoRoute(path: AppRoutes.devMenu, builder: (_, _) => const DevMenuPage()),
       // Every workspace page shares the workspace controllers.

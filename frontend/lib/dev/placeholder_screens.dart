@@ -9,26 +9,6 @@ import '../core/theme/mise_text.dart';
 import '../widgets/atoms/mise_button.dart';
 import 'theme_gallery_page.dart';
 
-/// Temporary stand-in for Frontend B's three-option onboarding.
-class OnboardingPlaceholder extends StatelessWidget {
-  const OnboardingPlaceholder({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final session = context.read<SessionController>();
-    return _Placeholder(
-      title: 'How would you like to use MISE?',
-      text: 'Onboarding (Frontend B) will be plugged in here.',
-      actions: [
-        MiseButton(
-          label: 'Continue for personal use',
-          onPressed: () => session.onboardingCompleted(session.account!),
-        ),
-      ],
-    );
-  }
-}
-
 /// Debug-only menu (log out, design gallery) until Frontend B's Account
 /// Settings exist. Reachable from an icon shown only in debug builds.
 class DevMenuPage extends StatelessWidget {
