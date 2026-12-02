@@ -25,6 +25,9 @@ class LocalHouseholdRepository implements HouseholdRepository {
 
   static const storageKey = 'mise.households.v1';
 
+  /// Workspace of the demo "Paradise Household" (Kane admin, Alex member).
+  static const demoWorkspaceId = 'local-ws-demo-paradise';
+
   final SharedPreferencesAsync _prefs;
   final DateTime Function() _clock;
 
@@ -317,7 +320,7 @@ class LocalHouseholdRepository implements HouseholdRepository {
       paradiseId,
       () => _HouseholdRow(
         id: paradiseId,
-        workspaceId: 'local-ws-$paradiseId',
+        workspaceId: demoWorkspaceId,
         name: 'Paradise Household',
         members: [
           _MemberRow('demo-kane', HouseholdRole.admin, _clock()),
