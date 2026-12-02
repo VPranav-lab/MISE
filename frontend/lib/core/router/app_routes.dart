@@ -24,6 +24,10 @@ abstract final class AppRoutes {
   static String recipeDetails(String id) => '/recipes/$id';
   static String cooking(String id) => '/recipes/$id/cook';
 
+  // Root tabs of Frontend B's shell
+  static const shoppingList = '/list';
+  static const home = '/home';
+
   /// Debug-only developer menu.
   static const devMenu = '/dev';
 

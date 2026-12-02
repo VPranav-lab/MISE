@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../dev/placeholder_screens.dart';
 import '../../features/auth/screens/forgot_password_screen.dart';
@@ -16,6 +17,11 @@ import '../../features/pantry/screens/add_food_screen.dart';
 import '../../features/pantry/screens/pantry_screen.dart';
 import '../../features/recipes/screens/recipe_details_screen.dart';
 import '../../features/recipes/screens/recipes_screen.dart';
+import '../../features/home/screens/home_screen.dart';
+import '../../features/onboarding/screens/onboarding_screen.dart';
+import '../../features/household/widgets/workspace_sync_gate.dart';
+import '../../features/shell/main_shell.dart';
+import '../../features/shopping/screens/shopping_list_screen.dart';
 import '../session/session_controller.dart';
 import 'app_routes.dart';
 
@@ -25,6 +31,10 @@ import 'app_routes.dart';
 /// session changes, so logging in, logging out or an expired session moves
 /// the user to the right screen without any screen doing it by hand.
 GoRouter createAppRouter(SessionController session) {
+  // Navigator of the workspace pages: secondary pages (Add Food, Recipe
+  // Details, Cooking) are pushed on it, above the tab shell, so they show
+  // without the bottom bar but still see the workspace controllers.
+  final workspaceNavigatorKey = GlobalKey<NavigatorState>();
   return GoRouter(
     initialLocation: AppRoutes.splash,
     refreshListenable: session,
@@ -73,36 +83,76 @@ GoRouter createAppRouter(SessionController session) {
       ),
       GoRoute(
         path: AppRoutes.onboarding,
-        builder: (_, _) => const OnboardingPlaceholder(),
+        builder: (_, _) => const OnboardingScreen(),
       ),
       GoRoute(path: AppRoutes.devMenu, builder: (_, _) => const DevMenuPage()),
-      // Pantry and Recipes pages share the workspace controllers.
-      // Frontend B's tab shell will wrap this branch.
+      // Every workspace page shares the workspace controllers.
       ShellRoute(
-        builder: (_, _, child) => WorkspaceScope(child: child),
+        navigatorKey: workspaceNavigatorKey,
+        // The gate first moves the session to the user's household (if
+        // any), then the scope builds that workspace's controllers.
+        builder: (_, _, child) =>
+            WorkspaceSyncGate(child: WorkspaceScope(child: child)),
         routes: [
-          GoRoute(
-            path: AppRoutes.pantry,
-            builder: (_, _) => const PantryScreen(),
-          ),
-          GoRoute(
-            path: AppRoutes.addFood,
-            builder: (_, _) => const AddFoodScreen(),
-          ),
-          GoRoute(
-            path: AppRoutes.recipes,
-            builder: (_, _) => const RecipesScreen(),
-            routes: [
-              GoRoute(
-                path: ':id',
-                builder: (_, state) =>
-                    RecipeDetailsScreen(recipeId: state.pathParameters['id']!),
+          // Root tabs with the bottom bar (Frontend B's shell).
+          StatefulShellRoute.indexedStack(
+            builder: (_, _, navigationShell) =>
+                MainShell(navigationShell: navigationShell),
+            branches: [
+              StatefulShellBranch(
                 routes: [
                   GoRoute(
-                    path: 'cook',
-                    builder: (_, state) => CookingModeScreen(
-                      recipeId: state.pathParameters['id']!,
-                    ),
+                    path: AppRoutes.pantry,
+                    builder: (_, _) => const PantryScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'add',
+                        parentNavigatorKey: workspaceNavigatorKey,
+                        builder: (_, _) => const AddFoodScreen(),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: AppRoutes.recipes,
+                    builder: (_, _) => const RecipesScreen(),
+                    routes: [
+                      GoRoute(
+                        path: ':id',
+                        parentNavigatorKey: workspaceNavigatorKey,
+                        builder: (_, state) => RecipeDetailsScreen(
+                          recipeId: state.pathParameters['id']!,
+                        ),
+                        routes: [
+                          GoRoute(
+                            path: 'cook',
+                            parentNavigatorKey: workspaceNavigatorKey,
+                            builder: (_, state) => CookingModeScreen(
+                              recipeId: state.pathParameters['id']!,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: AppRoutes.shoppingList,
+                    builder: (_, _) => const ShoppingListScreen(),
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: AppRoutes.home,
+                    builder: (_, _) => const HomeScreen(),
                   ),
                 ],
               ),

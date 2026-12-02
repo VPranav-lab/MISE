@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/api/api_client.dart';
 import 'core/config/app_config.dart';
@@ -10,6 +11,8 @@ import 'core/session/token_storage.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/cooking/screens/cooking_mode_screen.dart';
 import 'features/cooking/voice_service.dart';
+import 'features/household/data/household_repository.dart';
+import 'features/household/data/local_household_repository.dart';
 import 'features/pantry/data/product_lookup.dart';
 
 /// Creates the app-wide services once and exposes them to every screen.
@@ -45,6 +48,12 @@ class AppDependencies {
   final VoiceServiceFactory voiceFactory;
   late final SessionController session;
 
+  /// Households and invitations (Frontend B), on the device until the
+  /// backend exposes them.
+  late final HouseholdRepository households = LocalHouseholdRepository(
+    prefs: SharedPreferencesAsync(),
+  );
+
   /// Created once: rebuilding it would reset the navigation stack.
   late final GoRouter router = createAppRouter(session);
 
@@ -55,5 +64,6 @@ class AppDependencies {
     Provider<ProductLookup>.value(value: const LocalProductLookup()),
     Provider<VoiceServiceFactory>.value(value: voiceFactory),
     ChangeNotifierProvider<SessionController>.value(value: session),
+    Provider<HouseholdRepository>.value(value: households),
   ];
 }
