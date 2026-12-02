@@ -25,6 +25,20 @@ class HouseholdController extends ChangeNotifier {
   bool _loading = false;
   bool _busy = false;
   String? _loadError;
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  /// A screen may close (logout, onboarding done) while an action is still
+  /// running: its late notification is then ignored instead of throwing.
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
 
   bool get loading => _loading;
 
