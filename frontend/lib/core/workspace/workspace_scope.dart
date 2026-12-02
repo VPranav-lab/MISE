@@ -6,12 +6,14 @@ import '../../features/pantry/data/local_pantry_repository.dart';
 import '../../features/pantry/data/pantry_repository.dart';
 import '../../features/pantry/pantry_controller.dart';
 import '../../features/recipes/data/recipe_repository.dart';
-import '../../features/recipes/data/shopping_handoff.dart';
 import '../../features/recipes/recipes_controller.dart';
+import '../../features/shopping/data/local_shopping_repository.dart';
+import '../../features/shopping/data/shopping_repository.dart';
+import '../../features/shopping/shopping_controller.dart';
 import '../session/session_controller.dart';
 
-/// Provides the data controllers of the active workspace (Pantry, Recipes)
-/// to every page below it. Frontend B's shell can wrap its tabs with it.
+/// Provides the data controllers of the active workspace (Pantry, Recipes,
+/// Shopping) to every page below it.
 ///
 /// Keyed by workspace: joining or leaving a household creates fresh
 /// controllers, so data of one workspace is never shown in another.
@@ -20,6 +22,7 @@ class WorkspaceScope extends StatelessWidget {
     super.key,
     required this.child,
     this.pantryRepositoryBuilder,
+    this.shoppingRepositoryBuilder,
     this.recipeRepository = const LocalRecipeRepository(),
   });
 
@@ -27,6 +30,8 @@ class WorkspaceScope extends StatelessWidget {
 
   /// Lets tests inject repositories.
   final PantryRepository Function(String workspaceId)? pantryRepositoryBuilder;
+  final ShoppingRepository Function(String workspaceId)?
+  shoppingRepositoryBuilder;
   final RecipeRepository recipeRepository;
 
   @override
@@ -44,17 +49,24 @@ class WorkspaceScope extends StatelessWidget {
           pantryRepositoryBuilder?.call(workspaceId) ??
               LocalPantryRepository(prefs: prefs, workspaceId: workspaceId),
         )..load(),
-        child: ChangeNotifierProvider<RecipesController>(
-          // Recipes follow the pantry provided just above.
-          create: (context) => RecipesController(
-            recipes: recipeRepository,
-            shopping: LocalShoppingHandoff(
-              prefs: prefs,
-              workspaceId: workspaceId,
-            ),
-            pantry: context.read<PantryController>(),
+        child: ChangeNotifierProvider<ShoppingController>(
+          // Frontend B's Quick and Monthly lists.
+          create: (context) => ShoppingController(
+            repository:
+                shoppingRepositoryBuilder?.call(workspaceId) ??
+                LocalShoppingRepository(prefs: prefs, workspaceId: workspaceId),
+            session: context.read<SessionController>(),
           )..load(),
-          child: child,
+          child: ChangeNotifierProvider<RecipesController>(
+            // Recipes follow the pantry provided just above and send
+            // missing ingredients to the real Quick list.
+            create: (context) => RecipesController(
+              recipes: recipeRepository,
+              shopping: context.read<ShoppingController>(),
+              pantry: context.read<PantryController>(),
+            )..load(),
+            child: child,
+          ),
         ),
       ),
     );
