@@ -8,6 +8,7 @@ import workspaceRoutes from './routes/workspace.routes.js';
 import householdRoutes from './routes/household.routes.js';
 import pantryRoutes from './routes/pantry.routes.js';
 import productsRoutes from './routes/products.routes.js';
+import recipeRoutes from './routes/recipe.routes.js';
 
 import notFound from './middleware/notFound.middleware.js';
 import errorHandler from './middleware/error.middleware.js';
@@ -33,6 +34,7 @@ app.use('/api/workspaces', workspaceRoutes);
 app.use('/api/households', householdRoutes);
 app.use('/api/pantry', pantryRoutes);
 app.use('/api/products', productsRoutes);
+app.use('/api/recipes', recipeRoutes);
 
 
 app.use(notFound);

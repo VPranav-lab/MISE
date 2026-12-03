@@ -52,6 +52,22 @@ const findAliasesByIngredientId = (
     });
 };
 
+const findAllWithAliases = (transaction) => {
+    return Ingredient.findAll({
+        attributes: ['id', 'canonicalName'],
+        include: [
+            {
+                model: IngredientAlias,
+                as: 'aliases',
+                attributes: ['id', 'aliasName'],
+                required: false
+            }
+        ],
+        order: [['canonicalName', 'ASC']],
+        transaction
+    });
+};
+
 const search = (
     query,
     limit = 20,
@@ -94,6 +110,7 @@ export default {
     findByCanonicalName,
     findByAlias,
     findAliasesByIngredientId,
+    findAllWithAliases,
     search,
     create,
     createAlias
