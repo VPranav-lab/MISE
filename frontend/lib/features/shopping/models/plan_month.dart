@@ -14,6 +14,16 @@ class PlanMonth implements Comparable<PlanMonth> {
     return PlanMonth(int.parse(year), int.parse(month));
   }
 
+  /// Like [PlanMonth.parse], but null for a malformed key (e.g. a hand-typed
+  /// `?month=` in a link) instead of throwing.
+  static PlanMonth? tryParse(String key) {
+    final match = RegExp(r'^(\d{4})-(\d{2})$').firstMatch(key);
+    if (match == null) return null;
+    final month = int.parse(match.group(2)!);
+    if (month < 1 || month > 12) return null;
+    return PlanMonth(int.parse(match.group(1)!), month);
+  }
+
   final int year;
   final int month;
 

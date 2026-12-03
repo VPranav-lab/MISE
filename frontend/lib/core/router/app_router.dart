@@ -21,6 +21,10 @@ import '../../features/home/screens/home_screen.dart';
 import '../../features/onboarding/screens/onboarding_screen.dart';
 import '../../features/household/widgets/workspace_sync_gate.dart';
 import '../../features/shell/main_shell.dart';
+import '../../features/shopping/models/plan_month.dart';
+import '../../features/shopping/models/shopping_item.dart';
+import '../../features/shopping/screens/monthly_plan_screen.dart';
+import '../../features/shopping/screens/restock_form_screen.dart';
 import '../../features/shopping/screens/shopping_item_form_screen.dart';
 import '../../features/shopping/screens/shopping_list_screen.dart';
 import '../session/session_controller.dart';
@@ -155,6 +159,27 @@ GoRouter createAppRouter(SessionController session) {
                           args:
                               state.extra as ShoppingItemFormArgs? ??
                               const ShoppingItemFormArgs(),
+                        ),
+                      ),
+                      // UI-07, above the bar; ?month=2027-01 opens that plan.
+                      GoRoute(
+                        path: 'monthly',
+                        parentNavigatorKey: workspaceNavigatorKey,
+                        builder: (_, state) {
+                          final month = state.uri.queryParameters['month'];
+                          return MonthlyPlanScreen(
+                            initialMonth: month == null
+                                ? null
+                                : PlanMonth.tryParse(month),
+                          );
+                        },
+                      ),
+                      // "Add details & save to Pantry" for a purchased item.
+                      GoRoute(
+                        path: 'restock',
+                        parentNavigatorKey: workspaceNavigatorKey,
+                        builder: (_, state) => RestockFormScreen(
+                          item: state.extra! as ShoppingItem,
                         ),
                       ),
                     ],

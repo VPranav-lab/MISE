@@ -10,10 +10,17 @@ import '../../../widgets/atoms/mise_button.dart';
 /// The typed name only prefills the details form, where quantity and unit
 /// are confirmed before the item is created (handover p. 13).
 class QuickAddBar extends StatefulWidget {
-  const QuickAddBar({super.key, required this.onAdd});
+  const QuickAddBar({
+    super.key,
+    required this.onAdd,
+    this.hint = 'Add an item to buy...',
+  });
 
   /// Receives the trimmed name (possibly empty).
   final ValueChanged<String> onAdd;
+
+  /// "Add monthly item..." on the Monthly Plan.
+  final String hint;
 
   @override
   State<QuickAddBar> createState() => _QuickAddBarState();
@@ -54,7 +61,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
               onSubmitted: (_) => _submit(),
               style: MiseText.body,
               decoration: InputDecoration(
-                hintText: 'Add an item to buy...',
+                hintText: widget.hint,
                 hintStyle: MiseText.body.copyWith(color: MiseColors.textMuted),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: MiseSpacing.lg,

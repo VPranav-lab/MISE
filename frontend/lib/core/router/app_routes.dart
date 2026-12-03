@@ -27,6 +27,11 @@ abstract final class AppRoutes {
   // Root tabs of Frontend B's shell
   static const shoppingList = '/list';
   static const shoppingItem = '/list/item';
+  static const restock = '/list/restock';
+
+  /// UI-07; [month] ("2027-01") opens that plan instead of this month's.
+  static const monthlyPlan = '/list/monthly';
+  static String monthlyPlanOf(String month) => '$monthlyPlan?month=$month';
   static const home = '/home';
 
   /// Debug-only developer menu.

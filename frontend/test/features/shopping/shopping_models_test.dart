@@ -19,6 +19,13 @@ void main() {
       expect(PlanMonth.parse('2027-01'), month);
     });
 
+    test('tryParse returns null for a malformed key', () {
+      expect(PlanMonth.tryParse('2027-01'), const PlanMonth(2027, 1));
+      expect(PlanMonth.tryParse('2027-13'), isNull);
+      expect(PlanMonth.tryParse('2027-1'), isNull);
+      expect(PlanMonth.tryParse('january'), isNull);
+    });
+
     test('compares chronologically', () {
       final months = [
         const PlanMonth(2027, 2),
