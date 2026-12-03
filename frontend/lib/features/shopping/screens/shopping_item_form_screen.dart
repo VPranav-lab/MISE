@@ -7,10 +7,10 @@ import '../../../core/theme/mise_colors.dart';
 import '../../../core/theme/mise_spacing.dart';
 import '../../../core/theme/mise_text.dart';
 import '../../../widgets/atoms/mise_button.dart';
-import '../../../widgets/atoms/mise_chip.dart';
 import '../../../widgets/atoms/mise_text_field.dart';
 import '../../../widgets/atoms/quantity_stepper.dart';
 import '../../../widgets/molecules/back_link.dart';
+import '../../../widgets/molecules/choice_chip_row.dart';
 import '../../../widgets/molecules/error_banner.dart';
 import '../../../widgets/molecules/mise_dialog.dart';
 import '../../pantry/models/pantry_item.dart';
@@ -200,7 +200,7 @@ class _ShoppingItemFormScreenState extends State<ShoppingItemFormScreen> {
                   validator: PantryValidators.quantity,
                 ),
                 gap,
-                _ChoiceRow<PantryUnit>(
+                ChoiceChipRow<PantryUnit>(
                   label: 'Unit *',
                   values: PantryUnit.values,
                   selected: _unit,
@@ -209,7 +209,7 @@ class _ShoppingItemFormScreenState extends State<ShoppingItemFormScreen> {
                 ),
                 if (_monthly) ...[
                   gap,
-                  _ChoiceRow<ShoppingPriority>(
+                  ChoiceChipRow<ShoppingPriority>(
                     label: 'Priority *',
                     values: ShoppingPriority.values,
                     selected: _priority,
@@ -271,49 +271,6 @@ class _ShoppingItemFormScreenState extends State<ShoppingItemFormScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Label + row of equally sized chips (Unit, Priority), as in Add Food.
-class _ChoiceRow<T> extends StatelessWidget {
-  const _ChoiceRow({
-    required this.label,
-    required this.values,
-    required this.selected,
-    required this.labelOf,
-    required this.onSelected,
-  });
-
-  final String label;
-  final List<T> values;
-  final T selected;
-  final String Function(T) labelOf;
-  final ValueChanged<T> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: MiseText.bodySmall),
-        const SizedBox(height: MiseSpacing.sm),
-        Row(
-          children: [
-            for (var i = 0; i < values.length; i++) ...[
-              if (i > 0) const SizedBox(width: MiseSpacing.sm),
-              Expanded(
-                child: MiseChip(
-                  label: labelOf(values[i]),
-                  expand: true,
-                  selected: values[i] == selected,
-                  onTap: () => onSelected(values[i]),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ],
     );
   }
 }
