@@ -13,6 +13,7 @@ import 'features/cooking/screens/cooking_mode_screen.dart';
 import 'features/cooking/voice_service.dart';
 import 'features/household/data/household_repository.dart';
 import 'features/household/data/local_household_repository.dart';
+import 'features/notifications/data/sms_settings_repository.dart';
 import 'features/pantry/data/product_lookup.dart';
 
 /// Creates the app-wide services once and exposes them to every screen.
@@ -54,6 +55,12 @@ class AppDependencies {
     prefs: SharedPreferencesAsync(),
   );
 
+  /// SMS number and switch of each user (Frontend B), on the device until
+  /// the backend exposes them.
+  late final SmsSettingsRepository smsSettings = LocalSmsSettingsRepository(
+    prefs: SharedPreferencesAsync(),
+  );
+
   /// Created once: rebuilding it would reset the navigation stack.
   late final GoRouter router = createAppRouter(session);
 
@@ -65,5 +72,6 @@ class AppDependencies {
     Provider<VoiceServiceFactory>.value(value: voiceFactory),
     ChangeNotifierProvider<SessionController>.value(value: session),
     Provider<HouseholdRepository>.value(value: households),
+    Provider<SmsSettingsRepository>.value(value: smsSettings),
   ];
 }
