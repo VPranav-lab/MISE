@@ -34,6 +34,9 @@ abstract final class AppRoutes {
   static String monthlyPlanOf(String month) => '$monthlyPlan?month=$month';
   static const home = '/home';
 
+  /// Opened by Home's settings gear, above the tab bar.
+  static const accountSettings = '/home/settings';
+
   /// Debug-only developer menu.
   static const devMenu = '/dev';
 

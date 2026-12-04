@@ -27,6 +27,7 @@ import '../../features/shopping/screens/monthly_plan_screen.dart';
 import '../../features/shopping/screens/restock_form_screen.dart';
 import '../../features/shopping/screens/shopping_item_form_screen.dart';
 import '../../features/shopping/screens/shopping_list_screen.dart';
+import '../../features/settings/screens/account_settings_screen.dart';
 import '../session/session_controller.dart';
 import 'app_routes.dart';
 
@@ -191,6 +192,13 @@ GoRouter createAppRouter(SessionController session) {
                   GoRoute(
                     path: AppRoutes.home,
                     builder: (_, _) => const HomeScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'settings',
+                        parentNavigatorKey: workspaceNavigatorKey,
+                        builder: (_, _) => const AccountSettingsScreen(),
+                      ),
+                    ],
                   ),
                 ],
               ),

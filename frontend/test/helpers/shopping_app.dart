@@ -14,6 +14,14 @@ import 'test_app.dart';
 Future<TestDeps> openListTab(
   WidgetTester tester, {
   Future<void> Function(TestDeps t)? setUp,
+}) => openAppTab(tester, 'List', setUp: setUp);
+
+/// Signs in (personal unless [setUp] creates a household) and opens the
+/// [tab] of the bottom bar ("Pantry", "Recipes", "List", "Home").
+Future<TestDeps> openAppTab(
+  WidgetTester tester,
+  String tab, {
+  Future<void> Function(TestDeps t)? setUp,
 }) async {
   // Phone-sized screen (the D2 frames are 402 x 874): the list is lazy and
   // only builds what fits on screen.
@@ -31,7 +39,7 @@ Future<TestDeps> openListTab(
   await tester.pumpWidget(MiseApp(dependencies: t.deps));
   await tester.runAsync(t.deps.session.restore);
   await settleNetwork(tester);
-  await tester.tap(find.text('List'));
+  await tester.tap(find.text(tab).last);
   await settleNetwork(tester);
   return t;
 }
