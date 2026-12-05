@@ -1,7 +1,9 @@
-
 import 'dotenv/config';
 import { once } from 'node:events';
+
 import app from './app.js';
+
+import monthlyPlanJob from './jobs/monthlyPlan.job.js';
 
 import {
     connectDatabase,
@@ -39,6 +41,10 @@ const startServer = async () => {
         void shutdown('SERVER ERROR', 1);
     });
 
+    if (!shuttingDown) {
+        monthlyPlanJob.start();
+    }
+
     console.log('========================================');
     console.log('          MISE BACKEND SERVER');
     console.log('========================================');
@@ -69,6 +75,9 @@ const shutdown = async (signal, exitCode = 0) => {
     try {
         await startup.catch(() => {});
 
+        const monthlyJobShutdown =
+            monthlyPlanJob.stop();
+
         if (server?.listening) {
             await new Promise((resolve, reject) => {
                 server.close((error) => {
@@ -78,6 +87,8 @@ const shutdown = async (signal, exitCode = 0) => {
             });
         }
 
+        await monthlyJobShutdown;
+
         const results = await Promise.allSettled([
             disconnectDatabase(),
             disconnectRedis()
@@ -85,7 +96,11 @@ const shutdown = async (signal, exitCode = 0) => {
 
         for (const result of results) {
             if (result.status === 'rejected') {
-                console.error('[SHUTDOWN ERROR]', result.reason);
+                console.error(
+                    '[SHUTDOWN ERROR]',
+                    result.reason
+                );
+
                 exitCode = 1;
             }
         }
@@ -93,15 +108,26 @@ const shutdown = async (signal, exitCode = 0) => {
         console.log('[SERVER] Shutdown completed');
         process.exit(exitCode);
     } catch (error) {
-        console.error('[SHUTDOWN ERROR]', error.message);
+        console.error(
+            '[SHUTDOWN ERROR]',
+            error.message
+        );
+
         process.exit(1);
     }
 };
 
 const startup = startServer();
 
-process.once('SIGINT', () => shutdown('SIGINT'));
-process.once('SIGTERM', () => shutdown('SIGTERM'));
+process.once(
+    'SIGINT',
+    () => shutdown('SIGINT')
+);
+
+process.once(
+    'SIGTERM',
+    () => shutdown('SIGTERM')
+);
 
 startup.catch((error) => {
     console.error('[STARTUP ERROR]', error.message);

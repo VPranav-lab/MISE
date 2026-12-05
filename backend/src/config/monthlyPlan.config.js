@@ -1,0 +1,19 @@
+export const MONTHLY_PLAN_DEADLINE_DAY = 15;
+
+export const MONTHLY_PLAN_HISTORY_MONTHS = 5;
+
+export const MONTHLY_PLAN_FUTURE_MONTHS = 1;
+
+export const MONTHLY_PLAN_STATUSES = Object.freeze({
+    PLANNING: 'PLANNING',
+    ACTIVE: 'ACTIVE',
+    CLOSED: 'CLOSED'
+});
+
+export const MONTHLY_PLAN_PRIORITIES = Object.freeze({
+    ESSENTIAL: 'ESSENTIAL',
+    OPTIONAL: 'OPTIONAL'
+});
+export const MONTHLY_PLAN_JOB_INTERVAL_MS = 60 * 1000;
+
+export const MONTHLY_PLAN_JOB_BATCH_SIZE = 100;

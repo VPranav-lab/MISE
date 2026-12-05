@@ -52,30 +52,23 @@ const getRecipeIngredientStats = (recipe) => {
             case 'AVAILABLE':
                 stats.availableCount += 1;
                 break;
-
             case 'PARTIALLY_AVAILABLE':
                 stats.partiallyAvailableCount += 1;
                 break;
-
             case 'MISSING':
                 stats.missingCount += 1;
                 break;
-
             case 'QUANTITY_UNVERIFIED':
                 stats.quantityUnverifiedCount += 1;
                 break;
-
             default:
                 stats.unmatchedCount += 1;
                 break;
         }
-
         coverageWeight += MATCH_WEIGHTS[status] ?? 0;
-
         const expiringQuantity = Number(
             match?.expiry?.expiringSoonQuantity ?? 0
         );
-
         if (
             match?.expiry?.expiringSoon === true &&
             expiringQuantity > 0 &&
@@ -87,13 +80,11 @@ const getRecipeIngredientStats = (recipe) => {
             stats.expiringSoonCount += 1;
         }
     }
-
     const coveragePercent = stats.total > 0
         ? Math.round(
             (coverageWeight / stats.total) * 100
         )
         : 0;
-
     return {
         ...stats,
         coveragePercent,
@@ -105,20 +96,16 @@ const getRecipeIngredientStats = (recipe) => {
             stats.availableCount === stats.total
     };
 };
-
 const calculateRecommendationScore = (stats) => {
     if (stats.total === 0) {
         return 0;
     }
-
     const coverageScore =
         (stats.coveragePercent / 100) * 80;
-
     const expiryBonus = Math.min(
         20,
         (stats.expiringSoonCount / stats.total) * 20
     );
-
     return Math.min(
         100,
         Math.round(coverageScore + expiryBonus)
@@ -127,51 +114,38 @@ const calculateRecommendationScore = (stats) => {
 
 const getRecipeMetadata = (metadata) => {
     const verified = Boolean(metadata?.verifiedAt);
-
     const source = String(
         metadata?.metadataSource ?? ''
     );
-
     const estimateMatch = source.match(
         /^GROQ_ESTIMATE_(LOW|MEDIUM|HIGH)$/u
     );
-
     const estimated = Boolean(estimateMatch);
-
     const confidence = estimateMatch?.[1] ?? null;
-
     const usable = verified || estimated;
-
     const duration = Number(
         metadata?.durationMinutes
     );
-
     const validDuration =
         Number.isSafeInteger(duration) &&
         duration > 0;
-
     return {
         verified,
         estimated,
         confidence,
-
         durationMinutes:
             usable && validDuration
                 ? duration
                 : null,
-
         difficulty:
             usable
                 ? metadata?.difficulty ?? null
                 : null,
-
         metadataSource: source || null,
-
         verifiedAt:
             verified
                 ? metadata.verifiedAt
                 : null,
-
         status: verified
             ? 'VERIFIED'
             : estimated
@@ -185,7 +159,6 @@ const buildRecommendationReasons = (
     metadata
 ) => {
     const reasons = [];
-
     if (stats.total === 0) {
         reasons.push(
             'Ingredient availability could not be assessed.'
@@ -193,7 +166,6 @@ const buildRecommendationReasons = (
 
         return reasons;
     }
-
     if (stats.allAvailable) {
         reasons.push(
             'You have all the ingredients in your Pantry.'
