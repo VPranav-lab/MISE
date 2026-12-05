@@ -73,6 +73,134 @@ const ensurePackageCompatibility = (
     }
 };
 
+const createPantryItemInTransaction = async (
+    workspace,
+    transaction,
+    data,
+    {
+        barcode = null,
+        beforeReconcile
+    } = {}
+) => {
+    if (!transaction) {
+        throw new Error('Transaction is required');
+    }
+
+    const userId = workspace.userId;
+
+    const name = data.name
+        .trim()
+        .replace(/\s+/g, ' ');
+
+    let item =
+        await pantryItemRepository.findByIdentity(
+            workspace.id,
+            {
+                name,
+                barcode,
+                unit: data.unit
+            },
+            transaction
+        );
+
+    let createdItem = false;
+
+    if (item) {
+        item =
+            await pantryItemRepository.findByIdForUpdate(
+                workspace.id,
+                item.id,
+                transaction
+            );
+
+        if (!item) {
+            throw new AppError(
+                'Pantry item not found',
+                404,
+                'PANTRY_ITEM_NOT_FOUND'
+            );
+        }
+
+        ensurePackageCompatibility(
+            item,
+            data
+        );
+
+        const batches =
+            await pantryBatchRepository.findAllForUpdate(
+                workspace.id,
+                item.id,
+                transaction
+            );
+
+        ensureStockCapacity(
+            batches,
+            data.quantity
+        );
+    } else {
+        const ingredient =
+            await ingredientService.matchIngredient(
+                name,
+                transaction
+            );
+
+        const minimumStock =
+            resolveMinimumStock(
+                data.minimumStock,
+                data.unit
+            );
+
+        item = await pantryItemRepository.create(
+            workspace.id,
+            {
+                name,
+                ingredientId: ingredient?.id ?? null,
+                barcode,
+                imageUrl: null,
+                unit: data.unit,
+                minimumStock,
+                packageQuantity:
+                    data.packageQuantity ?? null,
+                packageUnit:
+                    data.packageUnit ?? null,
+                createdBy: userId
+            },
+            transaction
+        );
+
+        createdItem = true;
+    }
+
+    const batch = await pantryBatchRepository.create(
+        workspace.id,
+        item.id,
+        {
+            quantity: data.quantity,
+            storageLocation: data.storageLocation,
+            expiryDate: data.expiryDate ?? null,
+            createdBy: userId
+        },
+        transaction
+    );
+
+    if (beforeReconcile) {
+        await beforeReconcile({
+            pantryItemId: String(item.id),
+            addedBatchId: String(batch.id)
+        });
+    }
+
+    return {
+        createdItem,
+        addedBatchId: String(batch.id),
+        item: await getUpdatedPantryItem(
+            workspace,
+            item.id,
+            transaction
+        )
+    };
+};
+
 const createPantryItem = async (
     userId,
     workspaceId,
@@ -81,111 +209,12 @@ const createPantryItem = async (
     return workspaceAccessService.withWorkspaceAccess(
         userId,
         workspaceId,
-        async ({ workspace, transaction }) => {
-            const name = data.name
-                .trim()
-                .replace(/\s+/g, ' ');
-
-            let item =
-                await pantryItemRepository.findByIdentity(
-                    workspace.id,
-                    {
-                        name,
-                        barcode: null,
-                        unit: data.unit
-                    },
-                    transaction
-                );
-
-            let createdItem = false;
-
-            if (item) {
-                item =
-                    await pantryItemRepository.findByIdForUpdate(
-                        workspace.id,
-                        item.id,
-                        transaction
-                    );
-
-                if (!item) {
-                    throw new AppError(
-                        'Pantry item not found',
-                        404,
-                        'PANTRY_ITEM_NOT_FOUND'
-                    );
-                }
-
-                ensurePackageCompatibility(
-                    item,
-                    data
-                );
-
-                const batches =
-                    await pantryBatchRepository.findAllForUpdate(
-                        workspace.id,
-                        item.id,
-                        transaction
-                    );
-
-                ensureStockCapacity(
-                    batches,
-                    data.quantity
-                );
-            } else {
-                const ingredient =
-                    await ingredientService.matchIngredient(
-                        name,
-                        transaction
-                    );
-
-                const minimumStock =
-                    resolveMinimumStock(
-                        data.minimumStock,
-                        data.unit
-                    );
-
-                item = await pantryItemRepository.create(
-                    workspace.id,
-                    {
-                        name,
-                        ingredientId: ingredient?.id ?? null,
-                        barcode: null,
-                        imageUrl: null,
-                        unit: data.unit,
-                        minimumStock,
-                        packageQuantity:
-                            data.packageQuantity ?? null,
-                        packageUnit:
-                            data.packageUnit ?? null,
-                        createdBy: userId
-                    },
-                    transaction
-                );
-
-                createdItem = true;
-            }
-
-            const batch = await pantryBatchRepository.create(
-                workspace.id,
-                item.id,
-                {
-                    quantity: data.quantity,
-                    storageLocation: data.storageLocation,
-                    expiryDate: data.expiryDate ?? null,
-                    createdBy: userId
-                },
-                transaction
-            );            
-            return {
-                createdItem,
-                addedBatchId: String(batch.id),
-                item: await getUpdatedPantryItem(
-                    workspace,
-                    item.id,
-                    transaction
-                )
-            };
-        }
+        async ({ workspace, transaction }) =>
+            createPantryItemInTransaction(
+                workspace,
+                transaction,
+                data
+            )
     );
 };
 
@@ -1188,6 +1217,7 @@ const deletePantryItem = async (
 
 export default {
     createPantryItem,
+    createPantryItemInTransaction,
     getPantryItems,
     getPantryItem,
     addPantryBatch,

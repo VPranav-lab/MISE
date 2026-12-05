@@ -146,8 +146,32 @@ const deleteUnclaimed = (
     });
 };
 
+const findClaimedByBuyerForUpdate = (
+    workspaceId,
+    buyerUserId,
+    transaction
+) => {
+    requireTransaction(transaction);
+
+    return ShoppingItem.findAll({
+        where: {
+            workspaceId,
+            assignedTo: buyerUserId,
+            activeList: 'QUICK',
+            source: 'LOW_STOCK',
+            status: 'CLAIMED'
+        },
+        order: [
+            ['id', 'ASC']
+        ],
+        transaction,
+        lock: transaction.LOCK.UPDATE
+    });
+};
+
 export default {
     findPendingForUpdate,
+    findClaimedByBuyerForUpdate,
     create,
     updateUnclaimed,
     updateProductReference,

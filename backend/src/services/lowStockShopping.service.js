@@ -1,11 +1,13 @@
-
 import lowStockShoppingRepository from '../repositories/lowStockShopping.repository.js';
+import pantryItemRepository from '../repositories/pantryItem.repository.js';
+import pantryBatchRepository from '../repositories/pantryBatch.repository.js';
 
 import {
     toScaledQuantity,
     fromScaledQuantity,
     resolveMinimumStock,
-    getDefaultQuantityStep
+    getDefaultQuantityStep,
+    sumQuantities
 } from '../utils/quantity.utils.js';
 
 import {
@@ -45,7 +47,7 @@ const calculateSuggestedQuantity = (
     const step = toScaledQuantity(
         getDefaultQuantityStep(item.unit)
     );
-    
+
     const maximum =
         item.unit === 'PIECES' ||
         item.unit === 'PACKS'
@@ -230,9 +232,154 @@ const removeUnclaimedForItem = async (
     );
 };
 
+const reconcileReleasedTask = async (
+    workspaceId,
+    task,
+    transaction
+) => {
+    if (!transaction) {
+        throw new Error('Transaction is required');
+    }
+
+    if (
+        String(task.workspaceId) !== String(workspaceId) ||
+        task.source !== 'LOW_STOCK' ||
+        task.activeList !== 'QUICK' ||
+        task.status !== 'CLAIMED'
+    ) {
+        throw new Error(
+            'Invalid automatic shopping task for release reconciliation'
+        );
+    }
+
+    let pantryItem = null;
+
+    if (task.sourcePantryItemId != null) {
+        pantryItem =
+            await pantryItemRepository.findByIdForUpdate(
+                workspaceId,
+                task.sourcePantryItemId,
+                transaction
+            );
+
+        if (!pantryItem) {
+            throw new Error(
+                'Referenced pantry item could not be resolved'
+            );
+        }
+    } else {
+        const productKey =
+            task.lowStockProductKey ?? '';
+
+        let identity;
+
+        if (productKey.startsWith('B:')) {
+            const barcode = productKey.slice(2);
+
+            if (!/^\d{1,32}$/.test(barcode)) {
+                throw new Error(
+                    'Invalid automatic shopping product barcode'
+                );
+            }
+
+            identity = {
+                name: task.name,
+                barcode,
+                unit: task.unit
+            };
+        } else if (productKey.startsWith('N:')) {
+            const name = productKey.slice(2).trim();
+
+            if (!name || name.length > 150) {
+                throw new Error(
+                    'Invalid automatic shopping product name'
+                );
+            }
+
+            identity = {
+                name,
+                barcode: null,
+                unit: task.unit
+            };
+        } else {
+            throw new Error(
+                'Invalid automatic shopping product identity'
+            );
+        }
+
+        const existingItem =
+            await pantryItemRepository.findByIdentity(
+                workspaceId,
+                identity,
+                transaction
+            );
+
+        if (!existingItem) {
+            return {
+                itemId: String(task.id),
+                removed: false
+            };
+        }
+
+        pantryItem =
+            await pantryItemRepository.findByIdForUpdate(
+                workspaceId,
+                existingItem.id,
+                transaction
+            );
+
+        if (!pantryItem) {
+            throw new Error(
+                'Pantry product changed during reconciliation'
+            );
+        }
+    }
+
+    if (pantryItem.unit !== task.unit) {
+        throw new Error(
+            'Automatic shopping task has an incompatible pantry unit'
+        );
+    }
+
+    const batches =
+        await pantryBatchRepository.findAllForUpdate(
+            workspaceId,
+            pantryItem.id,
+            transaction
+        );
+
+    const totalQuantity = sumQuantities(
+        batches.map((batch) => batch.quantity)
+    );
+
+    const reconciledTaskId = await reconcile(
+        workspaceId,
+        pantryItem,
+        totalQuantity,
+        transaction
+    );
+
+    if (
+        reconciledTaskId !== null &&
+        reconciledTaskId !== String(task.id)
+    ) {
+        throw new AppError(
+            'Conflicting automatic shopping tasks exist for this product',
+            409,
+            'LOW_STOCK_TASK_CONFLICT'
+        );
+    }
+
+    return {
+        itemId: String(task.id),
+        removed: reconciledTaskId === null
+    };
+};
+
 export default {
     getProductKey,
     calculateSuggestedQuantity,
     reconcile,
-    removeUnclaimedForItem
+    removeUnclaimedForItem,
+    reconcileReleasedTask
 };

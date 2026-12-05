@@ -1,13 +1,15 @@
-
 import { sequelize } from '../config/database.js';
+import { Transaction } from 'sequelize';
 
 import userRepository from '../repositories/user.repository.js';
 import workspaceRepository from '../repositories/workspace.repository.js';
 import householdRepository from '../repositories/household.repository.js';
 import householdMemberRepository from '../repositories/householdMember.repository.js';
 import householdInvitationRepository from '../repositories/householdInvitation.repository.js';
-import { Transaction } from 'sequelize';
 import workspaceDataRepository from '../repositories/workspaceData.repository.js';
+import lowStockShoppingRepository from '../repositories/lowStockShopping.repository.js';
+import lowStockShoppingService from './lowStockShopping.service.js';
+import monthlyPlanClosureService from './monthlyPlanClosure.service.js';
 
 import {
     generateInvitationCode
@@ -140,7 +142,6 @@ const createHousehold = async (
     });
 };
 
-
 const getInvitationCode = async (userId) => {
     return withHouseholdAccess(
         userId,
@@ -203,10 +204,11 @@ const lockCurrentHousehold = async (
     userId,
     transaction
 ) => {
-    const membership = await requireHouseholdMembership(
-        userId,
-        transaction
-    );
+    const membership =
+        await requireHouseholdMembership(
+            userId,
+            transaction
+        );
 
     const household =
         await householdRepository.findByIdForUpdate(
@@ -243,9 +245,8 @@ const lockCurrentHousehold = async (
 const sendInvitation = async (userId, { username }) => {
     await requireHouseholdMembership(userId);
 
-    const target = await userRepository.findByUsername(
-        username
-    );
+    const target =
+        await userRepository.findByUsername(username);
 
     if (!target?.emailVerifiedAt) {
         throw new AppError(
@@ -314,10 +315,11 @@ const sendInvitation = async (userId, { username }) => {
                 );
             }
 
-            const household = await lockCurrentHousehold(
-                inviterId,
-                transaction
-            );
+            const household =
+                await lockCurrentHousehold(
+                    inviterId,
+                    transaction
+                );
 
             const inviteeMembership =
                 await householdMemberRepository.findByUserId(
@@ -381,12 +383,16 @@ const getSentInvitations = async (userId) => {
                 Transaction.ISOLATION_LEVELS.READ_COMMITTED
         },
         async (transaction) => {
-            await getVerifiedUser(userId, transaction);
-
-            const household = await lockCurrentHousehold(
+            await getVerifiedUser(
                 userId,
                 transaction
             );
+
+            const household =
+                await lockCurrentHousehold(
+                    userId,
+                    transaction
+                );
 
             const invitations =
                 await householdInvitationRepository.findPendingSent(
@@ -422,7 +428,10 @@ const getReceivedInvitations = async (userId) => {
                 Transaction.ISOLATION_LEVELS.READ_COMMITTED
         },
         async (transaction) => {
-            await getVerifiedUser(userId, transaction);
+            await getVerifiedUser(
+                userId,
+                transaction
+            );
 
             const membership =
                 await householdMemberRepository.findByUserId(
@@ -462,7 +471,6 @@ const getReceivedInvitations = async (userId) => {
     );
 };
 
-
 const requirePersonalUser = async (
     userId,
     transaction
@@ -496,12 +504,16 @@ const completeHouseholdJoin = async (
     timezone,
     transaction
 ) => {
-    const workspace = await workspaceRepository.findById(
-        household.workspaceId,
-        transaction
-    );
+    const workspace =
+        await workspaceRepository.findById(
+            household.workspaceId,
+            transaction
+        );
 
-    if (!workspace || workspace.workspaceType !== 'HOUSEHOLD') {
+    if (
+        !workspace ||
+        workspace.workspaceType !== 'HOUSEHOLD'
+    ) {
         throw new Error('Household workspace not found');
     }
 
@@ -590,10 +602,11 @@ const joinHousehold = async (
                 Transaction.ISOLATION_LEVELS.READ_COMMITTED
         },
         async (transaction) => {
-            const user = await requirePersonalUser(
-                userId,
-                transaction
-            );
+            const user =
+                await requirePersonalUser(
+                    userId,
+                    transaction
+                );
 
             const existingHousehold =
                 await householdRepository.findByInvitationCode(
@@ -723,10 +736,11 @@ const acceptInvitation = async (
                 Transaction.ISOLATION_LEVELS.READ_COMMITTED
         },
         async (transaction) => {
-            const user = await requirePersonalUser(
-                userId,
-                transaction
-            );
+            const user =
+                await requirePersonalUser(
+                    userId,
+                    transaction
+                );
 
             const { household, invitation } =
                 await getPendingInvitationForUser(
@@ -791,7 +805,6 @@ const declineInvitation = async (
     );
 };
 
-
 const withHouseholdAccess = async (
     userId,
     adminOnly,
@@ -848,10 +861,11 @@ const withHouseholdAccess = async (
                 );
             }
 
-            const household = await lockCurrentHousehold(
-                actorId,
-                transaction
-            );
+            const household =
+                await lockCurrentHousehold(
+                    actorId,
+                    transaction
+                );
 
             const membership =
                 await householdMemberRepository.findByHouseholdAndUser(
@@ -886,7 +900,6 @@ const withHouseholdAccess = async (
     );
 };
 
-
 const getCurrentHousehold = async (userId) => {
     return withHouseholdAccess(
         userId,
@@ -898,7 +911,10 @@ const getCurrentHousehold = async (userId) => {
                     transaction
                 );
 
-            if (!workspace || workspace.workspaceType !== 'HOUSEHOLD') {
+            if (
+                !workspace ||
+                workspace.workspaceType !== 'HOUSEHOLD'
+            ) {
                 throw new Error('Household workspace not found');
             }
 
@@ -952,7 +968,10 @@ const getHouseholdMembers = async (userId) => {
     );
 };
 
-const renameHousehold = async (userId, { name }) => {
+const renameHousehold = async (
+    userId,
+    { name }
+) => {
     return withHouseholdAccess(
         userId,
         true,
@@ -1074,17 +1093,51 @@ const detachMember = async (
     userId,
     transaction
 ) => {
+    const workspace =
+        await workspaceRepository.findByIdForUpdate(
+            household.workspaceId,
+            transaction
+        );
+
+    if (
+        !workspace ||
+        workspace.workspaceType !== 'HOUSEHOLD'
+    ) {
+        throw new Error('Invalid household workspace');
+    }
+
+    await monthlyPlanClosureService.processWorkspacePlansInTransaction(
+        String(workspace.id),
+        transaction,
+        new Date()
+    );
+
     await ensureDepartureAllowed(
         household.workspaceId,
         userId,
         transaction
     );
 
+    const claimedLowStockTasks =
+        await lowStockShoppingRepository.findClaimedByBuyerForUpdate(
+            household.workspaceId,
+            userId,
+            transaction
+        );
+
     await workspaceDataRepository.releaseMemberClaims(
         household.workspaceId,
         userId,
         transaction
     );
+
+    for (const task of claimedLowStockTasks) {
+        await lowStockShoppingService.reconcileReleasedTask(
+            household.workspaceId,
+            task,
+            transaction
+        );
+    }
 
     await householdInvitationRepository.cancelPendingByInviter(
         household.id,
@@ -1125,10 +1178,11 @@ const leaveHousehold = async (userId) => {
                 );
             }
 
-            const context = await getPersonalContext(
-                userId,
-                transaction
-            );
+            const context =
+                await getPersonalContext(
+                    userId,
+                    transaction
+                );
 
             await detachMember(
                 household,
@@ -1315,10 +1369,11 @@ const deleteHousehold = async (userId) => {
         userId,
         true,
         async ({ household, transaction }) => {
-            const context = await getPersonalContext(
-                userId,
-                transaction
-            );
+            const context =
+                await getPersonalContext(
+                    userId,
+                    transaction
+                );
 
             const workspace =
                 await workspaceRepository.findByIdForUpdate(
@@ -1330,9 +1385,7 @@ const deleteHousehold = async (userId) => {
                 !workspace ||
                 workspace.workspaceType !== 'HOUSEHOLD'
             ) {
-                throw new Error(
-                    'Invalid household workspace'
-                );
+                throw new Error('Invalid household workspace');
             }
 
             const memberCount =
@@ -1376,7 +1429,6 @@ const deleteHousehold = async (userId) => {
     );
 };
 
-
 export default {
     createHousehold,
     getInvitationCode,
@@ -1395,7 +1447,3 @@ export default {
     transferAdministration,
     deleteHousehold
 };
-
-
-
-
