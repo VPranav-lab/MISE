@@ -14,11 +14,20 @@ import '../../household/models/invitation.dart';
 import '../../household/widgets/invitation_card.dart';
 import 'onboarding_screen.dart';
 
-/// Onboarding "Join a household": the invitations received by username.
-/// Accept makes the user a Member and enters the household Pantry; Decline
-/// removes the invitation and leaves the user on this screen.
+/// "Join a household": the invitations received by username. Accept makes
+/// the user a Member; Decline removes the invitation and leaves the user on
+/// this screen.
+///
+/// Opened from the onboarding (Accept then enters the household Pantry) and
+/// from Home's Personal Use card (then [onDone] goes back to Home).
 class JoinHouseholdScreen extends StatefulWidget {
-  const JoinHouseholdScreen({super.key});
+  const JoinHouseholdScreen({super.key, this.onDone, this.backLabel = 'Back'});
+
+  /// Called once an invitation is accepted. Null: finish the onboarding.
+  /// Must not rely on this screen still being mounted (see
+  /// `CreateHouseholdScreen.onDone`).
+  final VoidCallback? onDone;
+  final String backLabel;
 
   @override
   State<JoinHouseholdScreen> createState() => _JoinHouseholdScreenState();
@@ -30,9 +39,15 @@ class _JoinHouseholdScreenState extends State<JoinHouseholdScreen> {
   Future<void> _respond(Invitation invitation, {required bool accept}) async {
     setState(() => _error = null);
     final controller = context.read<HouseholdController>();
+    final onDone = widget.onDone;
     try {
       await controller.respond(invitation, accept: accept);
-      if (accept && mounted) completeOnboarding(context);
+      if (!accept) return;
+      if (onDone != null) {
+        onDone();
+      } else if (mounted) {
+        completeOnboarding(context);
+      }
     } on HouseholdException catch (e) {
       if (mounted) setState(() => _error = e.error.message);
     } on Object {
@@ -48,7 +63,7 @@ class _JoinHouseholdScreenState extends State<JoinHouseholdScreen> {
     return AuthScaffold(
       title: 'Join a household',
       subtitle: 'Invitations sent to @${controller.me.username}.',
-      backLabel: 'Back',
+      backLabel: widget.backLabel,
       children: [
         if (_error != null) ...[
           ErrorBanner(message: _error!),
