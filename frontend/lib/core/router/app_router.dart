@@ -19,7 +19,11 @@ import '../../features/recipes/screens/recipe_details_screen.dart';
 import '../../features/recipes/screens/recipes_screen.dart';
 import '../../features/home/screens/home_screen.dart';
 import '../../features/onboarding/screens/onboarding_screen.dart';
+import '../../features/household/screens/household_management_screen.dart';
+import '../../features/household/widgets/household_provider.dart';
 import '../../features/household/widgets/workspace_sync_gate.dart';
+import '../../features/onboarding/screens/create_household_screen.dart';
+import '../../features/onboarding/screens/join_household_screen.dart';
 import '../../features/shell/main_shell.dart';
 import '../../features/shopping/models/plan_month.dart';
 import '../../features/shopping/models/shopping_item.dart';
@@ -41,6 +45,15 @@ GoRouter createAppRouter(SessionController session) {
   // Details, Cooking) are pushed on it, above the tab shell, so they show
   // without the bottom bar but still see the workspace controllers.
   final workspaceNavigatorKey = GlobalKey<NavigatorState>();
+
+  // Household pages depend on the mode. The session is the router's
+  // refreshListenable, so these run again when the mode changes: creating
+  // or joining from Home, or leaving the household, lands back on Home.
+  bool inHousehold() => session.account?.workspace.isHousehold ?? false;
+  String? householdOnly(BuildContext _, GoRouterState _) =>
+      inHousehold() ? null : AppRoutes.home;
+  String? personalOnly(BuildContext _, GoRouterState _) =>
+      inHousehold() ? AppRoutes.home : null;
   return GoRouter(
     initialLocation: AppRoutes.splash,
     refreshListenable: session,
@@ -197,6 +210,45 @@ GoRouter createAppRouter(SessionController session) {
                         path: 'settings',
                         parentNavigatorKey: workspaceNavigatorKey,
                         builder: (_, _) => const AccountSettingsScreen(),
+                      ),
+                      GoRoute(
+                        path: 'household',
+                        parentNavigatorKey: workspaceNavigatorKey,
+                        redirect: householdOnly,
+                        builder: (_, _) => const HouseholdProvider(
+                          child: HouseholdManagementScreen(),
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'create-household',
+                        parentNavigatorKey: workspaceNavigatorKey,
+                        redirect: personalOnly,
+                        builder: (context, _) {
+                          // Captured now: once the household exists, the
+                          // workspace pages are rebuilt and this context
+                          // is gone.
+                          final router = GoRouter.of(context);
+                          return HouseholdProvider(
+                            child: CreateHouseholdScreen(
+                              backLabel: 'Back to Home',
+                              onDone: () => router.go(AppRoutes.home),
+                            ),
+                          );
+                        },
+                      ),
+                      GoRoute(
+                        path: 'join-household',
+                        parentNavigatorKey: workspaceNavigatorKey,
+                        redirect: personalOnly,
+                        builder: (context, _) {
+                          final router = GoRouter.of(context);
+                          return HouseholdProvider(
+                            child: JoinHouseholdScreen(
+                              backLabel: 'Back to Home',
+                              onDone: () => router.go(AppRoutes.home),
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),

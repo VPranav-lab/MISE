@@ -37,6 +37,13 @@ abstract final class AppRoutes {
   /// Opened by Home's settings gear, above the tab bar.
   static const accountSettings = '/home/settings';
 
+  /// UI-08A, household members only (Manage Household on Home).
+  static const householdManagement = '/home/household';
+
+  /// Personal users only: Create and Join from Home's Personal Use card.
+  static const createHousehold = '/home/create-household';
+  static const joinHousehold = '/home/join-household';
+
   /// Debug-only developer menu.
   static const devMenu = '/dev';
 
