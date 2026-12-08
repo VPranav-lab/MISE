@@ -10,6 +10,7 @@ import '../../../core/theme/mise_spacing.dart';
 import '../../../core/theme/mise_text.dart';
 import '../../../widgets/molecules/mise_card.dart';
 import '../../../widgets/molecules/section_header.dart';
+import '../../household/widgets/household_provider.dart';
 import '../../notifications/data/sms_settings_repository.dart';
 import '../../notifications/sms_settings_controller.dart';
 import '../../notifications/widgets/sms_settings_card.dart';
@@ -17,9 +18,11 @@ import '../../pantry/pantry_controller.dart';
 import '../../shopping/shopping_controller.dart';
 import '../home_overview.dart';
 import '../widgets/home_cards.dart';
+import '../widgets/household_home_cards.dart';
 
 /// Root "Home" tab (UI-08): greeting, pantry overview, NEEDS ATTENTION,
-/// next month's plan and SMS settings, with a settings gear at the top.
+/// next month's plan, SMS settings and the household card (or, for
+/// personal users, the Personal Use card), with a settings gear at the top.
 ///
 /// Every count is derived from the active workspace's controllers, so Home
 /// updates as soon as the Pantry or the lists change.
@@ -35,7 +38,8 @@ class HomeScreen extends StatelessWidget {
         repository: context.read<SmsSettingsRepository>(),
         userId: context.read<SessionController>().account!.user.id,
       )..load(),
-      child: const _HomeView(),
+      // Household card or Personal Use card (members, invitations).
+      child: const HouseholdProvider(child: _HomeView()),
     );
   }
 }
@@ -150,6 +154,12 @@ class _HomeView extends StatelessWidget {
             ),
             const SectionHeader('Notification settings'),
             const SmsSettingsCard(),
+            // Household card, or the Personal Use card in its place.
+            if (account.workspace.household case final household?) ...[
+              const SectionHeader('Household'),
+              HouseholdSummaryCard(household: household),
+            ] else
+              const PersonalUseSection(),
           ],
         ),
       ),
