@@ -6,6 +6,12 @@ import pantryDeletionRepository from '../repositories/pantryDeletion.repository.
 import pantryItemRepository from '../repositories/pantryItem.repository.js';
 import pantryBatchRepository from '../repositories/pantryBatch.repository.js';
 import lowStockShoppingService from './lowStockShopping.service.js';
+import pantryConsumptionService from './pantryConsumption.service.js';
+import pantryAlertService
+    from './pantryAlert.service.js';
+
+import notificationEventService
+    from './notificationEvent.service.js';
 import {
     toScaledQuantity,
     fromScaledQuantity,
@@ -542,9 +548,12 @@ const getUpdatedPantryItem = async (
         );
     }
 
+    const now = new Date();
+
     const serialized = serializePantryItem(
         item,
-        workspace.timezone
+        workspace.timezone,
+        now
     );
 
     if (
@@ -562,6 +571,21 @@ const getUpdatedPantryItem = async (
         item,
         serialized.totalQuantity,
         transaction
+    );
+
+    const alertResult =
+        await pantryAlertService.reconcileItemAlerts(
+            workspace,
+            serialized,
+            transaction,
+            now
+        );
+
+    await notificationEventService.queueAlertEvents(
+        workspace,
+        alertResult.createdAlerts,
+        transaction,
+        now
     );
 
     return serialized;
@@ -800,6 +824,17 @@ const consumePantryQuantity = async (
                     'Unable to complete stock reduction'
                 );
             }
+
+            await pantryConsumptionService.recordConsumption(
+                {
+                    workspaceId: workspace.id,
+                    userId,
+                    itemId: item.id,
+                    quantity: fromScaledQuantity(requested),
+                    consumptionType: 'PARTIAL'
+                },
+                transaction
+            );
 
             return {
                 consumedQuantity:
@@ -1155,6 +1190,17 @@ const deletePantryItem = async (
                         transaction
                     );
             } else if (data.reason === 'CONSUMED') {
+                await pantryConsumptionService.recordConsumption(
+                    {
+                        workspaceId: workspace.id,
+                        userId,
+                        itemId: item.id,
+                        quantity: fromScaledQuantity(total),
+                        consumptionType: 'COMPLETE'
+                    },
+                    transaction
+                );
+
                 replenishmentTaskId =
                     await lowStockShoppingService.reconcile(
                         workspace.id,

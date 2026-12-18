@@ -101,7 +101,7 @@ export const isMonthlyPeriodInWindow = (
     );
 };
 
-const startOfLocalDate = (
+export const startOfLocalDate = (
     year,
     month,
     day,

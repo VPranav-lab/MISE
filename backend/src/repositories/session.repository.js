@@ -107,6 +107,34 @@ const deleteExpired = (transaction) => {
     });
 };
 
+const findActiveByIdForUpdate = (
+    id,
+    userId,
+    transaction
+) => {
+    if (!transaction) {
+        throw new Error(
+            'Transaction is required'
+        );
+    }
+
+    return Session.findOne({
+        where: {
+            id,
+            userId,
+            revokedAt: null,
+
+            expiresAt: {
+                [Op.gt]: new Date()
+            }
+        },
+
+        transaction,
+
+        lock: transaction.LOCK.UPDATE
+    });
+};
+
 export default {
     create,
     findActiveById,
@@ -114,5 +142,6 @@ export default {
     rotateRefreshToken,
     revokeById,
     revokeAllForUser,
-    deleteExpired
+    deleteExpired,
+    findActiveByIdForUpdate
 };

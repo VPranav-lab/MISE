@@ -134,7 +134,7 @@ CREATE TABLE `ingredient_aliases` (
   KEY `idx_ingredient_aliases_ingredient` (`ingredient_id`),
   CONSTRAINT `fk_ingredient_aliases_ingredient` FOREIGN KEY (`ingredient_id`) REFERENCES `ingredients` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT,
   CONSTRAINT `chk_ingredient_aliases_name` CHECK ((char_length(trim(`alias_name`)) > 0))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -152,7 +152,7 @@ CREATE TABLE `ingredients` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_ingredients_canonical_name` (`canonical_name`),
   CONSTRAINT `chk_ingredients_name` CHECK ((char_length(trim(`canonical_name`)) > 0))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=21 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -226,6 +226,35 @@ CREATE TABLE `monthly_plans` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `notification_events`
+--
+
+DROP TABLE IF EXISTS `notification_events`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `notification_events` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `workspace_id` bigint unsigned NOT NULL,
+  `alert_id` bigint unsigned DEFAULT NULL,
+  `event_type` enum('LOW_STOCK','EXPIRING_SOON','DAILY_CONSUMPTION','MONTHLY_SHOPPING') COLLATE utf8mb4_unicode_ci NOT NULL,
+  `dedupe_key` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `message` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `reporting_date` date DEFAULT NULL,
+  `expires_at` datetime NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_notification_event_dedupe` (`workspace_id`,`dedupe_key`),
+  KEY `idx_notification_event_workspace` (`workspace_id`,`created_at`),
+  KEY `idx_notification_event_alert` (`alert_id`),
+  KEY `idx_notification_event_expiry` (`expires_at`),
+  CONSTRAINT `fk_notification_event_alert` FOREIGN KEY (`alert_id`) REFERENCES `alerts` (`id`) ON DELETE SET NULL ON UPDATE RESTRICT,
+  CONSTRAINT `fk_notification_event_workspace` FOREIGN KEY (`workspace_id`) REFERENCES `workspaces` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT `chk_notification_event_reporting_date` CHECK ((((`event_type` in (_utf8mb4'LOW_STOCK',_utf8mb4'EXPIRING_SOON')) and (`reporting_date` is null)) or ((`event_type` in (_utf8mb4'DAILY_CONSUMPTION',_utf8mb4'MONTHLY_SHOPPING')) and (`reporting_date` is not null))))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `notification_history`
 --
 
@@ -234,10 +263,12 @@ DROP TABLE IF EXISTS `notification_history`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `notification_history` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `alert_id` bigint unsigned NOT NULL,
+  `event_id` bigint unsigned NOT NULL,
   `user_id` bigint unsigned NOT NULL,
+  `recipient_context_key` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `processing_token` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `channel` enum('SMS') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'SMS',
-  `status` enum('PENDING','SENDING','SENT','DELIVERED','FAILED','SKIPPED') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'PENDING',
+  `status` enum('PENDING','SENDING','QUEUED','SENT','DELIVERED','FAILED','SKIPPED','UNKNOWN') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'PENDING',
   `attempt_count` smallint unsigned NOT NULL DEFAULT '0',
   `provider_message_id` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `last_error` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -248,10 +279,10 @@ CREATE TABLE `notification_history` (
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_notification_alert_recipient` (`alert_id`,`user_id`,`channel`),
+  UNIQUE KEY `uq_notification_event_recipient` (`event_id`,`user_id`,`channel`),
   KEY `idx_notification_recipient` (`user_id`,`created_at`),
   KEY `idx_notification_retry` (`status`,`next_attempt_at`),
-  CONSTRAINT `fk_notification_history_alert` FOREIGN KEY (`alert_id`) REFERENCES `alerts` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT `fk_notification_history_event` FOREIGN KEY (`event_id`) REFERENCES `notification_events` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT,
   CONSTRAINT `fk_notification_history_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -279,7 +310,39 @@ CREATE TABLE `pantry_batches` (
   CONSTRAINT `fk_pantry_batches_creator` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE RESTRICT,
   CONSTRAINT `fk_pantry_batches_item` FOREIGN KEY (`pantry_item_id`) REFERENCES `pantry_items` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT,
   CONSTRAINT `chk_pantry_batches_quantity` CHECK ((`quantity` >= 0))
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `pantry_consumption_history`
+--
+
+DROP TABLE IF EXISTS `pantry_consumption_history`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `pantry_consumption_history` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `workspace_id` bigint unsigned NOT NULL,
+  `pantry_item_id` bigint unsigned DEFAULT NULL,
+  `user_id` bigint unsigned DEFAULT NULL,
+  `item_name` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `product_key` varchar(160) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `quantity` decimal(12,3) NOT NULL,
+  `unit` enum('PIECES','KG','LITERS','PACKS') COLLATE utf8mb4_unicode_ci NOT NULL,
+  `consumption_type` enum('PARTIAL','COMPLETE') COLLATE utf8mb4_unicode_ci NOT NULL,
+  `consumed_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_consumption_workspace_date` (`workspace_id`,`consumed_at`),
+  KEY `idx_consumption_retention` (`consumed_at`),
+  KEY `idx_consumption_pantry_item` (`pantry_item_id`),
+  KEY `idx_consumption_user` (`user_id`),
+  CONSTRAINT `fk_consumption_pantry_item` FOREIGN KEY (`pantry_item_id`) REFERENCES `pantry_items` (`id`) ON DELETE SET NULL ON UPDATE RESTRICT,
+  CONSTRAINT `fk_consumption_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE RESTRICT,
+  CONSTRAINT `fk_consumption_workspace` FOREIGN KEY (`workspace_id`) REFERENCES `workspaces` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT `chk_consumption_item_name` CHECK ((char_length(trim(`item_name`)) > 0)),
+  CONSTRAINT `chk_consumption_product_key` CHECK ((char_length(trim(`product_key`)) > 0)),
+  CONSTRAINT `chk_consumption_quantity` CHECK ((`quantity` > 0))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -318,7 +381,7 @@ CREATE TABLE `pantry_items` (
   CONSTRAINT `chk_pantry_items_minimum` CHECK (((`minimum_stock` is null) or (`minimum_stock` >= 0))),
   CONSTRAINT `chk_pantry_items_name` CHECK ((char_length(trim(`name`)) > 0)),
   CONSTRAINT `chk_pantry_items_package` CHECK ((((`package_quantity` is null) and (`package_unit` is null)) or ((`package_quantity` is not null) and (`package_quantity` > 0) and (`package_unit` is not null))))
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -363,7 +426,7 @@ CREATE TABLE `sessions` (
   KEY `idx_sessions_expires_at` (`expires_at`),
   CONSTRAINT `fk_sessions_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT,
   CONSTRAINT `chk_sessions_expiry` CHECK ((`expires_at` > `created_at`))
-) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=26 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -422,7 +485,7 @@ CREATE TABLE `shopping_items` (
   CONSTRAINT `chk_shopping_items_quantity` CHECK ((`quantity` > 0)),
   CONSTRAINT `chk_shopping_items_rollover` CHECK (((`rolled_over_at` is null) or (`active_list` = _utf8mb4'QUICK'))),
   CONSTRAINT `chk_shopping_low_stock_product_key` CHECK ((((`source` = _utf8mb4'LOW_STOCK') and (`low_stock_product_key` is not null)) or ((`source` <> _utf8mb4'LOW_STOCK') and (`low_stock_product_key` is null))))
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -435,8 +498,10 @@ DROP TABLE IF EXISTS `user_preferences`;
 CREATE TABLE `user_preferences` (
   `user_id` bigint unsigned NOT NULL,
   `phone_number` varchar(16) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `phone_verified_at` datetime DEFAULT NULL,
   `sms_enabled` tinyint unsigned NOT NULL DEFAULT '0',
   `sms_consent_at` datetime DEFAULT NULL,
+  `sms_consent_version` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`user_id`),
@@ -499,4 +564,4 @@ CREATE TABLE `workspaces` (
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-12-02 15:19:54
+-- Dump completed on 2026-12-15 19:11:31

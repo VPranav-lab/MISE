@@ -1,6 +1,8 @@
 
 import { randomBytes } from 'node:crypto';
-
+import {
+    serializeUser
+} from '../utils/user.serializer.js';
 import { sequelize } from '../config/database.js';
 import authConfig from '../config/auth.config.js';
 import otpConfig, {
@@ -68,18 +70,6 @@ const invalidResetToken = () => {
         'INVALID_RESET_TOKEN'
     );
 };
-
-const serializeUser = (user) => ({
-    id: String(user.id),
-    username: user.username,
-    firstName: user.firstName,
-    lastName: user.lastName,
-    email: user.email,
-    emailVerified: Boolean(user.emailVerifiedAt),
-    createdAt: user.createdAt,
-    lastLoginAt: user.lastLoginAt
-});
-
 const getWorkspaceContext = async (userId, transaction) => {
     const personalWorkspace =
         await workspaceRepository.findPersonalByUserId(
@@ -183,7 +173,11 @@ const requestOtpPrivately = async (user, purpose) => {
         await otpService.sendOtp({
             userId: user.id,
             email: user.email,
-            purpose
+            purpose,
+            credentialContext:
+                purpose === OTP_PURPOSES.PASSWORD_RESET
+                    ? user.passwordHash
+                    : null
         });
     } catch (error) {
         if (
@@ -428,9 +422,10 @@ const login = async ({ identifier, password }) => {
 };
 
 const forgotPassword = async ({ email }) => {
-    const user = await userRepository.findByEmail(
-        normalizeEmail(email)
-    );
+    const user =
+        await userRepository.findByEmailWithPassword(
+            normalizeEmail(email)
+        );
 
     if (user?.emailVerifiedAt) {
         await requestOtpPrivately(
@@ -469,7 +464,9 @@ const verifyResetOtp = async ({ email, code }) => {
             userId: user.id,
             email: user.email,
             purpose: OTP_PURPOSES.PASSWORD_RESET,
-            code
+            code,
+            credentialContext:
+                user.passwordHash
         });
 
         return resetTokenService.issueResetToken({
