@@ -3,7 +3,14 @@ import { once } from 'node:events';
 
 import app from './app.js';
 
-import monthlyPlanJob from './jobs/monthlyPlan.job.js';
+import monthlyPlanJob
+    from './jobs/monthlyPlan.job.js';
+
+import pantryConsumptionCleanupJob
+    from './jobs/pantryConsumptionCleanup.job.js';
+
+import notificationJob
+    from './jobs/notification.job.js';
 
 import {
     connectDatabase,
@@ -43,6 +50,8 @@ const startServer = async () => {
 
     if (!shuttingDown) {
         monthlyPlanJob.start();
+        pantryConsumptionCleanupJob.start();
+        notificationJob.start();
     }
 
     console.log('========================================');
@@ -68,15 +77,18 @@ const shutdown = async (signal, exitCode = 0) => {
     const timeout = setTimeout(() => {
         console.error('[SERVER] Shutdown timed out');
         process.exit(1);
-    }, 10000);
+    }, 60000);
 
     timeout.unref();
 
     try {
         await startup.catch(() => {});
 
-        const monthlyJobShutdown =
-            monthlyPlanJob.stop();
+        const jobsShutdown = Promise.allSettled([
+            monthlyPlanJob.stop(),
+            pantryConsumptionCleanupJob.stop(),
+            notificationJob.stop()
+        ]);
 
         if (server?.listening) {
             await new Promise((resolve, reject) => {
@@ -87,7 +99,18 @@ const shutdown = async (signal, exitCode = 0) => {
             });
         }
 
-        await monthlyJobShutdown;
+        const jobResults = await jobsShutdown;
+
+        for (const result of jobResults) {
+            if (result.status === 'rejected') {
+                console.error(
+                    '[SHUTDOWN ERROR] Background job failed to stop',
+                    result.reason
+                );
+
+                exitCode = 1;
+            }
+        }
 
         const results = await Promise.allSettled([
             disconnectDatabase(),
@@ -105,9 +128,14 @@ const shutdown = async (signal, exitCode = 0) => {
             }
         }
 
+        clearTimeout(timeout);
+
         console.log('[SERVER] Shutdown completed');
         process.exit(exitCode);
+
     } catch (error) {
+        clearTimeout(timeout);
+
         console.error(
             '[SHUTDOWN ERROR]',
             error.message

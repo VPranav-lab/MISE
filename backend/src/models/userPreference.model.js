@@ -16,6 +16,18 @@ const UserPreference = sequelize.define(
             allowNull: true,
             defaultValue: null
         },
+        phoneVerifiedAt: {
+            type: DataTypes.DATE,
+            field: 'phone_verified_at',
+            allowNull: true,
+            defaultValue: null
+        },
+        phoneOtpChallengeId: {
+            type: DataTypes.CHAR(36),
+            field: 'phone_otp_challenge_id',
+            allowNull: true,
+            defaultValue: null
+        },
         smsEnabled: {
             type: DataTypes.TINYINT.UNSIGNED,
             field: 'sms_enabled',
@@ -25,6 +37,12 @@ const UserPreference = sequelize.define(
         smsConsentAt: {
             type: DataTypes.DATE,
             field: 'sms_consent_at',
+            allowNull: true,
+            defaultValue: null
+        },
+        smsConsentVersion: {
+            type: DataTypes.CHAR(36),
+            field: 'sms_consent_version',
             allowNull: true,
             defaultValue: null
         }

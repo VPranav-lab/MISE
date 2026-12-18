@@ -11,11 +11,27 @@ const errorHandler = (err, req, res, next) => {
     let code = 'INTERNAL_SERVER_ERROR';
     let details = null;
 
+    const databaseError =
+        err.original ?? err.parent ?? err;
+
+    const databaseConflict = [
+        'ER_LOCK_DEADLOCK',
+        'ER_LOCK_WAIT_TIMEOUT'
+    ].includes(databaseError.code) ||
+        [1213, 1205].includes(
+            databaseError.errno
+        );
+
     if (err instanceof AppError) {
         statusCode = err.statusCode;
         message = err.message;
         code = err.code;
         details = err.details;
+    } else if (databaseConflict) {
+        statusCode = 409;
+        message =
+            'A concurrent operation interrupted this request. Refresh and try again.';
+        code = 'DATABASE_TRANSACTION_CONFLICT';
     } else if (err.name === 'SequelizeUniqueConstraintError') {
         statusCode = 409;
         message = 'A record with the provided information already exists';

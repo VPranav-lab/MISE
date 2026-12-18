@@ -110,3 +110,64 @@ export const resetPasswordSchema = z.strictObject({
 export const refreshTokenSchema = z.strictObject({
     refreshToken: tokenSchema
 });
+
+export const updateProfileSchema =
+    z.strictObject({
+        firstName: nameSchema.optional(),
+
+        lastName: nameSchema.optional()
+    }).refine(
+        (data) =>
+            data.firstName !== undefined ||
+            data.lastName !== undefined,
+
+        {
+            message:
+                'At least one name must be provided'
+        }
+    );
+
+export const updateUsernameSchema =
+    z.strictObject({
+        username: usernameSchema
+    });
+
+export const changePasswordSchema =
+    z.strictObject({
+        currentPassword:
+            passwordInputSchema,
+
+        newPassword:
+            newPasswordSchema,
+
+        confirmNewPassword:
+            passwordInputSchema
+    }).refine(
+        (data) =>
+            data.newPassword ===
+            data.confirmNewPassword,
+
+        {
+            message: 'Passwords do not match',
+
+            path: ['confirmNewPassword']
+        }
+    );
+
+export const requestEmailChangeOtpSchema =
+    z.strictObject({
+        newEmail: emailSchema,
+
+        currentPassword:
+            passwordInputSchema
+    });
+
+export const verifyEmailChangeOtpSchema =
+    z.strictObject({
+        newEmail: emailSchema,
+
+        currentPassword:
+            passwordInputSchema,
+
+        code: otpSchema
+    });

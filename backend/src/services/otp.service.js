@@ -125,11 +125,32 @@ const createDigest = (value) => {
         .digest('hex');
 };
 
-const getChallenge = ({ userId, email, purpose }) => {
+const getChallenge = ({
+    userId,
+    email,
+    purpose,
+    credentialContext = null
+}) => {
     validatePurpose(purpose);
 
     const id = normalizeUserId(userId);
     const normalizedEmail = normalizeEmail(email);
+
+    const requiresCredentialContext =
+        purpose === OTP_PURPOSES.PASSWORD_RESET ||
+        purpose === OTP_PURPOSES.EMAIL_CHANGE;
+
+    if (
+        requiresCredentialContext &&
+        (
+            typeof credentialContext !== 'string' ||
+            !credentialContext.length
+        )
+    ) {
+        throw new Error(
+            'OTP credential context is required'
+        );
+    }
 
     const scope = createDigest(
         JSON.stringify([purpose, id])
@@ -141,6 +162,12 @@ const getChallenge = ({ userId, email, purpose }) => {
         userId: id,
         email: normalizedEmail,
         purpose,
+
+        credentialContext:
+            requiresCredentialContext
+                ? credentialContext
+                : null,
+
         challengeKey: `${prefix}:challenge`,
         cooldownKey: `${prefix}:cooldown`,
         requestsKey: `${prefix}:requests`
@@ -148,13 +175,22 @@ const getChallenge = ({ userId, email, purpose }) => {
 };
 
 const hashCode = (challenge, code) => {
+    const values = [
+        challenge.purpose,
+        challenge.userId,
+        challenge.email,
+        code
+    ];
+
+    if (challenge.credentialContext !== null) {
+        values.push(
+            'CREDENTIAL_CONTEXT_V1',
+            challenge.credentialContext
+        );
+    }
+
     return createDigest(
-        JSON.stringify([
-            challenge.purpose,
-            challenge.userId,
-            challenge.email,
-            code
-        ])
+        JSON.stringify(values)
     );
 };
 
@@ -183,11 +219,17 @@ const executeScript = async (script, keys, args) => {
     }
 };
 
-const sendOtp = async ({ userId, email, purpose }) => {
+const sendOtp = async ({
+    userId,
+    email,
+    purpose,
+    credentialContext = null
+}) => {
     const challenge = getChallenge({
         userId,
         email,
-        purpose
+        purpose,
+        credentialContext
     });
 
     const code = generateCode();
@@ -247,7 +289,8 @@ const verifyOtp = async ({
     userId,
     email,
     purpose,
-    code
+    code,
+    credentialContext = null
 }) => {
     if (typeof code !== 'string' || !/^\d{6}$/.test(code)) {
         throw new AppError(
@@ -260,7 +303,8 @@ const verifyOtp = async ({
     const challenge = getChallenge({
         userId,
         email,
-        purpose
+        purpose,
+        credentialContext
     });
 
     const digest = hashCode(challenge, code);

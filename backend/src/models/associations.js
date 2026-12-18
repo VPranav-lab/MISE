@@ -9,12 +9,14 @@ import Ingredient from './ingredient.model.js';
 import IngredientAlias from './ingredientAlias.model.js';
 import PantryItem from './pantryItem.model.js';
 import PantryBatch from './pantryBatch.model.js';
+import PantryConsumptionHistory from './pantryConsumptionHistory.model.js';
 import MonthlyPlan from './monthlyPlan.model.js';
 import MonthlyPlanItem from './monthlyPlanItem.model.js';
 import ShoppingItem from './shoppingItem.model.js';
 import RecipeMetadata from './recipeMetadata.model.js';
 import Alert from './alert.model.js';
 import NotificationHistory from './notificationHistory.model.js';
+import NotificationEvent from './notificationEvent.model.js';
 
 Workspace.belongsTo(User, {
     as: 'creator',
@@ -193,6 +195,42 @@ PantryBatch.belongsTo(User, {
 User.hasMany(PantryBatch, {
     as: 'createdPantryBatches',
     foreignKey: 'createdBy',
+    constraints: false
+});
+
+PantryConsumptionHistory.belongsTo(Workspace, {
+    as: 'workspace',
+    foreignKey: 'workspaceId',
+    constraints: false
+});
+
+Workspace.hasMany(PantryConsumptionHistory, {
+    as: 'consumptionHistory',
+    foreignKey: 'workspaceId',
+    constraints: false
+});
+
+PantryConsumptionHistory.belongsTo(PantryItem, {
+    as: 'pantryItem',
+    foreignKey: 'pantryItemId',
+    constraints: false
+});
+
+PantryItem.hasMany(PantryConsumptionHistory, {
+    as: 'consumptionHistory',
+    foreignKey: 'pantryItemId',
+    constraints: false
+});
+
+PantryConsumptionHistory.belongsTo(User, {
+    as: 'user',
+    foreignKey: 'userId',
+    constraints: false
+});
+
+User.hasMany(PantryConsumptionHistory, {
+    as: 'consumptionHistory',
+    foreignKey: 'userId',
     constraints: false
 });
 
@@ -388,15 +426,39 @@ PantryBatch.hasMany(Alert, {
     constraints: false
 });
 
-NotificationHistory.belongsTo(Alert, {
+NotificationEvent.belongsTo(Workspace, {
+    as: 'workspace',
+    foreignKey: 'workspaceId',
+    constraints: false
+});
+
+Workspace.hasMany(NotificationEvent, {
+    as: 'notificationEvents',
+    foreignKey: 'workspaceId',
+    constraints: false
+});
+
+NotificationEvent.belongsTo(Alert, {
     as: 'alert',
     foreignKey: 'alertId',
     constraints: false
 });
 
-Alert.hasMany(NotificationHistory, {
-    as: 'notifications',
+Alert.hasMany(NotificationEvent, {
+    as: 'notificationEvents',
     foreignKey: 'alertId',
+    constraints: false
+});
+
+NotificationHistory.belongsTo(NotificationEvent, {
+    as: 'event',
+    foreignKey: 'eventId',
+    constraints: false
+});
+
+NotificationEvent.hasMany(NotificationHistory, {
+    as: 'notifications',
+    foreignKey: 'eventId',
     constraints: false
 });
 
@@ -424,10 +486,12 @@ export {
     IngredientAlias,
     PantryItem,
     PantryBatch,
+    PantryConsumptionHistory,
     MonthlyPlan,
     MonthlyPlanItem,
     ShoppingItem,
     RecipeMetadata,
     Alert,
-    NotificationHistory
+    NotificationHistory,
+    NotificationEvent
 };

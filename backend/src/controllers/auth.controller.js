@@ -1,6 +1,6 @@
 
 import authService from '../services/auth.service.js';
-
+import accountService from '../services/account.service.js';
 const register = async (req, res) => {
     const data = await authService.register(
         req.validated.body
@@ -121,6 +121,71 @@ const getMe = async (req, res) => {
     });
 };
 
+const updateProfile = async (req, res) => {
+    const data = await accountService.updateProfile(
+        req.auth,
+        req.validated.body
+    );
+
+    return res.status(200).json({
+        success: true,
+        message: 'Profile updated successfully',
+        data
+    });
+};
+
+const updateUsername = async (req, res) => {
+    const data = await accountService.updateUsername(
+        req.auth,
+        req.validated.body
+    );
+
+    return res.status(200).json({
+        success: true,
+        message: 'Username updated successfully',
+        data
+    });
+};
+
+const changePassword = async (req, res) => {
+    const data = await accountService.changePassword(
+        req.auth,
+        req.validated.body
+    );
+
+    return res.status(200).json({
+        success: true,
+        message: 'Password changed successfully',
+        data
+    });
+};
+
+const requestEmailChangeOtp = async (req, res) => {
+    const data = await accountService.requestEmailChangeOtp(
+        req.auth,
+        req.validated.body
+    );
+
+    return res.status(200).json({
+        success: true,
+        message: 'Verification code sent successfully',
+        data
+    });
+};
+
+const verifyEmailChangeOtp = async (req, res) => {
+    const data = await accountService.verifyEmailChangeOtp(
+        req.auth,
+        req.validated.body
+    );
+
+    return res.status(200).json({
+        success: true,
+        message: 'Email changed successfully',
+        data
+    });
+};
+
 export default {
     register,
     verifyEmail,
@@ -131,5 +196,10 @@ export default {
     resetPassword,
     refresh,
     logout,
-    getMe
+    getMe,
+    updateProfile,
+    updateUsername,
+    changePassword,
+    requestEmailChangeOtp,
+    verifyEmailChangeOtp
 };

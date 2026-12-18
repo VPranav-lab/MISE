@@ -10,9 +10,9 @@ const NotificationHistory = sequelize.define(
             primaryKey: true,
             autoIncrement: true
         },
-        alertId: {
+        eventId: {
             type: DataTypes.BIGINT.UNSIGNED,
-            field: 'alert_id',
+            field: 'event_id',
             allowNull: false
         },
         userId: {
@@ -20,13 +20,47 @@ const NotificationHistory = sequelize.define(
             field: 'user_id',
             allowNull: false
         },
+        recipientContextKey: {
+            type: DataTypes.CHAR(64),
+            field: 'recipient_context_key',
+            allowNull: true,
+            defaultValue: null
+        },
+        processingToken: {
+            type: DataTypes.CHAR(36),
+            field: 'processing_token',
+            allowNull: true,
+            defaultValue: null
+        },
         channel: {
             type: DataTypes.ENUM('SMS'),
             allowNull: false,
             defaultValue: 'SMS'
         },
+        partNumber: {
+            type: DataTypes.SMALLINT.UNSIGNED,
+            field: 'part_number',
+            allowNull: false,
+            defaultValue: 1
+        },
+
+        partCount: {
+            type: DataTypes.SMALLINT.UNSIGNED,
+            field: 'part_count',
+            allowNull: false,
+            defaultValue: 1
+        },
         status: {
-            type: DataTypes.ENUM('PENDING', 'SENDING', 'SENT', 'DELIVERED', 'FAILED', 'SKIPPED'),
+            type: DataTypes.ENUM(
+                'PENDING',
+                'SENDING',
+                'QUEUED',
+                'SENT',
+                'DELIVERED',
+                'FAILED',
+                'SKIPPED',
+                'UNKNOWN'
+            ),
             allowNull: false,
             defaultValue: 'PENDING'
         },
@@ -79,9 +113,14 @@ const NotificationHistory = sequelize.define(
         underscored: true,
         indexes: [
             {
-                name: 'uq_notification_alert_recipient',
+                name: 'uq_notification_event_recipient',
                 unique: true,
-                fields: ['alert_id', 'user_id', 'channel']
+                fields: [
+                    'event_id',
+                    'user_id',
+                    'channel',
+                    'part_number'
+                ]
             },
             {
                 name: 'idx_notification_recipient',

@@ -10,6 +10,7 @@ import pantryRoutes from './routes/pantry.routes.js';
 import productsRoutes from './routes/products.routes.js';
 import recipeRoutes from './routes/recipe.routes.js';
 import shoppingRoutes from './routes/shopping.routes.js';
+import notificationRoutes from './routes/notification.routes.js';
 
 import notFound from './middleware/notFound.middleware.js';
 import errorHandler from './middleware/error.middleware.js';
@@ -37,6 +38,7 @@ app.use('/api/pantry', pantryRoutes);
 app.use('/api/products', productsRoutes);
 app.use('/api/recipes', recipeRoutes);
 app.use('/api/shopping', shoppingRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 
 app.use(notFound);
